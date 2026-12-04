@@ -277,10 +277,43 @@
     .swatch { width: 13px; height: 13px; border-radius: 4px; margin-top: 2px; flex-shrink: 0; }
 
     @media (max-width: 780px) {
-      .presets-bar, .top-actions { display: none; }
-      .loc-panel { top: auto; bottom: 66px; left: 10px; right: 64px; width: auto; max-height: 43vh; }
-      .nav-panel { top: auto; bottom: 12px; left: 10px; right: 64px; width: auto; max-height: 46vh; }
-      .nav-launcher { bottom: 12px; left: 10px; max-width: calc(100vw - 74px); }
+      .top-actions { display: none; }
+      .top-hud { top: 8px; left: 8px; right: 8px; gap: 6px; }
+      .top-row { gap: 6px; flex-wrap: nowrap; }
+      .brand { padding: 5px 8px 5px 6px; border-radius: 11px; gap: 6px; flex-shrink: 0; }
+      .brand-tag { font-size: 11px; padding: 4px 7px; border-radius: 7px; }
+      .brand-txt h1 { font-size: 12px; white-space: nowrap; }
+      .brand-txt span { display: none; }
+      .search-wrap { min-width: 0; max-width: none; flex: 1; }
+      .search-shell { padding: 6px 9px; border-radius: 11px; gap: 6px; }
+      .search-shell input { font-size: 12.5px; }
+      .cat-chip { padding: 4px 9px; font-size: 11px; gap: 5px; }
+
+      .right-hud { right: 8px; bottom: 54px; gap: 5px; }
+      .hud-btn { width: 34px; height: 34px; font-size: 14px; }
+      .compass-btn { width: 38px; height: 38px; }
+      .compass-lbl { display: none; }
+      .hud-stack { border-radius: 16px; }
+      .hud-stack button { width: 34px; height: 28px; font-size: 14px; }
+
+      .nav-launcher { bottom: 10px; left: 8px; max-width: none; }
+      .nav-launcher-btn { padding: 8px 11px; font-size: 11.5px; gap: 5px; max-width: 148px; }
+      .presets-bar {
+        display: flex; bottom: 10px; left: 160px; right: 8px; transform: none;
+        max-width: none; padding: 3px; gap: 3px;
+      }
+      .preset-btn { padding: 5px 8px; font-size: 10.5px; }
+
+      .loc-panel, .nav-panel {
+        top: auto; bottom: 54px; left: 8px; right: 8px; width: auto;
+        max-height: 46vh; padding: 11px 12px; border-radius: 14px; z-index: 42;
+      }
+      .modal-card { padding: 14px; max-height: 86vh; }
+    }
+    @media (max-width: 420px) {
+      .brand-txt { display: none; }
+      .nav-launcher-btn { max-width: 122px; padding: 8px 9px; font-size: 11px; }
+      .presets-bar { left: 134px; }
     }
   </style>
 </head>
@@ -919,25 +952,47 @@ function render(now) {
     }
   }
 
+  // ====== Responsive Label Sizing & Collision Guard ======
+  const isCompact = W < 680;
+  const overviewMode = state.activeCat === 'all' && !state.search.trim() && !state.showAllPins;
+  const isFarOverview = state.cam.dist > (isCompact ? 175 : 150);
+  const placedBoxes = [];
+  function overlapsPlaced(x1, y1, x2, y2, pad = 3) {
+    for (let i = 0; i < placedBoxes.length; i++) {
+      const b = placedBoxes[i];
+      if (x1 - pad < b.x2 && x2 + pad > b.x1 && y1 - pad < b.y2 && y2 + pad > b.y1) return true;
+    }
+    return false;
+  }
+
   // ====== Building Letter Badges ======
-  DATA.buildings.forEach(b => {
-    if (!b.id.startsWith('bld-') && b.id !== 'rectoria' && b.id !== 'biblioteca') return;
-    if (b.id === 'biblioteca' && state.selectedId === 'poi-34') return;
+  const bldList = [...DATA.buildings].filter(b =>
+    (b.id.startsWith('bld-') || b.id === 'rectoria' || b.id === 'biblioteca') &&
+    !(b.id === 'biblioteca' && state.selectedId === 'poi-34')
+  );
+  // Prioritize key landmark badges first when filtering collisions
+  const prioIds = new Set(['rectoria', 'biblioteca', 'bld-psicologia', 'bld-prepa', 'bld-G', 'bld-H', 'bld-E', 'bld-A', 'bld-N']);
+  bldList.sort((a, b) => (state.selectedId === b.poiId ? 1 : 0) - (state.selectedId === a.poiId ? 1 : 0) || (prioIds.has(b.id) ? 1 : 0) - (prioIds.has(a.id) ? 1 : 0));
+  bldList.forEach(b => {
     const p = project(b.labelPosition[0], b.labelPosition[1], b.labelPosition[2]);
     if (!p) return;
     const isSel = state.selectedId === b.poiId;
-    ctx.font = '700 11px system-ui, sans-serif';
-    const tw = ctx.measureText(b.code).width;
-    const bw = Math.max(24, tw + 12), bh = 22;
+    const compactText = isCompact && isFarOverview && !isSel && b.code === 'Biblioteca' ? 'Bib.' : b.code;
+    ctx.font = isCompact ? '700 9.5px system-ui, sans-serif' : '700 11px system-ui, sans-serif';
+    const tw = ctx.measureText(compactText).width;
+    const bw = Math.max(isCompact ? 19 : 24, tw + (isCompact ? 9 : 12)), bh = isCompact ? 17 : 22;
+    const x1 = p.sx - bw / 2, y1 = p.sy - bh / 2, x2 = p.sx + bw / 2, y2 = p.sy + bh / 2;
+    bldHitboxes.push({ poiId: b.poiId, minX: x1 - 4, maxX: x2 + 4, minY: y1 - 4, maxY: y2 + 4 });
+    if (!isSel && isCompact && isFarOverview && overlapsPlaced(x1, y1, x2, y2, 2)) return;
+    placedBoxes.push({ x1, y1, x2, y2 });
     ctx.fillStyle = isSel ? '#7C1D25' : 'rgba(28,36,48,0.88)';
     ctx.strokeStyle = isSel ? '#F18A00' : '#fff';
-    ctx.lineWidth = 1.8;
+    ctx.lineWidth = isCompact ? 1.4 : 1.8;
     ctx.beginPath();
-    ctx.roundRect(p.sx - bw / 2, p.sy - bh / 2, bw, bh, 11);
+    ctx.roundRect(x1, y1, bw, bh, bh / 2);
     ctx.fill(); ctx.stroke();
     ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillText(b.code, p.sx, p.sy + 0.5);
-    bldHitboxes.push({ poiId: b.poiId, minX: p.sx - bw/2, maxX: p.sx + bw/2, minY: p.sy - bh/2, maxY: p.sy + bh/2 });
+    ctx.fillText(compactText, p.sx, p.sy + 0.5);
   });
 
   // ====== Filtered POI Pins ======
@@ -950,36 +1005,49 @@ function render(now) {
     const isHov = state.hoveredId === poi.id;
     const isDest = state.destId === poi.id;
     if (isBld && state.activeCat === 'all' && !hasSearch && !isSel && !isDest) return;
+    const isMajorPoi = poi.cat === 'puertas' || poi.id === 'poi-53' || poi.id === 'poi-64' || poi.id === 'poi-62';
+    // Declutter dense secondary dots on compact/far overview until user zooms in or selects a category
+    if (overviewMode && isFarOverview && isCompact && !isSel && !isHov && !isDest && !isMajorPoi && poi.cat !== 'estacionamientos') return;
+    const showParkBadge = poi.cat === 'estacionamientos' && (!isCompact || !isFarOverview);
     const showBadge = isSel || isHov || isDest || hasSearch || state.showAllPins ||
-      (state.activeCat !== 'all' && !isBld) || poi.cat === 'puertas' || poi.cat === 'estacionamientos' ||
-      poi.id === 'poi-53' || poi.id === 'poi-64' || poi.id === 'poi-62';
+      (state.activeCat !== 'all' && !isBld) || isMajorPoi || showParkBadge;
     const base = project(poi.pos[0], 0.5, poi.pos[1]);
     const head = project(poi.pos[0], isSel || isDest ? 4.2 : 2.5, poi.pos[1]);
     if (!base || !head) return;
     const col = CATS[poi.cat].c;
-    ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.6;
+    const dotR = isSel || isDest ? 6 : (isCompact ? 3.2 : 4.2);
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = isCompact ? 1.2 : 1.6;
     ctx.beginPath(); ctx.moveTo(base.sx, base.sy); ctx.lineTo(head.sx, head.sy); ctx.stroke();
     ctx.fillStyle = col;
-    ctx.beginPath(); ctx.arc(head.sx, head.sy, isSel || isDest ? 6 : 4.2, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.arc(head.sx, head.sy, dotR, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
     if (showBadge) {
       const txt = (isSel || isHov || isDest)
         ? `${poi.c} · ${poi.n}`
         : poi.cat === 'puertas'
-          ? (poi.c === 'P1' ? 'Puerta 1' : 'Puerta 2')
+          ? (poi.c === 'P1' ? (isCompact ? 'P1' : 'Puerta 1') : (isCompact ? 'P2' : 'Puerta 2'))
           : poi.c;
-      ctx.font = '700 11px system-ui, sans-serif';
-      const tw = Math.min(180, ctx.measureText(txt).width);
-      const bw = tw + 12, bh = 20;
-      const bx = head.sx - bw / 2, by = head.sy - 24;
-      ctx.fillStyle = col;
-      ctx.strokeStyle = isSel || isDest ? '#F18A00' : '#fff';
-      ctx.lineWidth = isSel || isDest ? 2.4 : 1.5;
-      ctx.beginPath(); ctx.roundRect(bx, by, bw, bh, 10); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.fillText(txt, head.sx, by + bh / 2 + 0.5, 174);
-      pinHitboxes.push({ poiId: poi.id, minX: bx, maxX: bx + bw, minY: by, maxY: by + bh });
+      ctx.font = isCompact ? '700 9.5px system-ui, sans-serif' : '700 11px system-ui, sans-serif';
+      const maxTxtW = isCompact ? 150 : 180;
+      const tw = Math.min(maxTxtW, ctx.measureText(txt).width);
+      const bw = tw + (isCompact ? 9 : 12), bh = isCompact ? 16 : 20;
+      const bx = head.sx - bw / 2, by = head.sy - (bh + 4);
+      const canDrawBadge = isSel || isHov || isDest || hasSearch || state.showAllPins ||
+        state.activeCat !== 'all' || !overlapsPlaced(bx, by, bx + bw, by + bh, 2);
+      if (canDrawBadge) {
+        placedBoxes.push({ x1: bx, y1: by, x2: bx + bw, y2: by + bh });
+        ctx.fillStyle = col;
+        ctx.strokeStyle = isSel || isDest ? '#F18A00' : '#fff';
+        ctx.lineWidth = isSel || isDest ? 2.2 : (isCompact ? 1.2 : 1.5);
+        ctx.beginPath(); ctx.roundRect(bx, by, bw, bh, bh / 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText(txt, head.sx, by + bh / 2 + 0.5, maxTxtW - 6);
+        pinHitboxes.push({ poiId: poi.id, minX: bx - 4, maxX: bx + bw + 4, minY: by - 4, maxY: by + bh + 4 });
+      } else {
+        pinHitboxes.push({ poiId: poi.id, minX: head.sx - 10, maxX: head.sx + 10, minY: head.sy - 10, maxY: head.sy + 10 });
+      }
     } else {
-      pinHitboxes.push({ poiId: poi.id, minX: head.sx - 8, maxX: head.sx + 8, minY: head.sy - 8, maxY: head.sy + 8 });
+      const pad = isCompact ? 11 : 8;
+      pinHitboxes.push({ poiId: poi.id, minX: head.sx - pad, maxX: head.sx + pad, minY: head.sy - pad, maxY: head.sy + pad });
     }
   });
 
@@ -1115,8 +1183,8 @@ function syncNavUI() {
 
   const lbl = document.getElementById('navLauncherTxt');
   if (state.route) lbl.textContent = `Ruta: ${state.route.mins} min · ${state.route.destName}`;
-  else if (state.origin) lbl.textContent = `Ubicado en: ${state.origin.n}`;
-  else lbl.textContent = '¿Dónde estoy? / Trazar ruta';
+  else if (state.origin) lbl.textContent = `En: ${state.origin.n}`;
+  else lbl.textContent = W < 640 ? 'Ruta y GPS' : '¿Dónde estoy? / Trazar ruta';
 
   const selO = document.getElementById('selOrigin');
   if (state.origin && (state.origin.id.startsWith('custom-') || state.origin.id.startsWith('gps-'))) {
@@ -1161,13 +1229,17 @@ const optsHtml = sorted.map(p => `<option value="${p.id}">${p.c} — ${p.n}</opt
 document.getElementById('selOrigin').innerHTML = '<option value="">Selecciona tu punto de partida...</option>' + optsHtml;
 document.getElementById('selDest').innerHTML = '<option value="">¿A dónde quieres ir?</option>' + optsHtml;
 
+function responsiveDist(d) {
+  return (W < 640 && H > W && d >= 180) ? Math.min(340, Math.round(d * 1.18)) : d;
+}
+
 document.getElementById('presetsBar').innerHTML = PRESETS.map(pr => `<button class="preset-btn" data-pid="${pr.id}">${pr.label}</button>`).join('');
 document.querySelectorAll('.preset-btn').forEach(b => b.onclick = () => {
   const pr = PRESETS.find(x => x.id === b.dataset.pid);
   if (pr) {
     state.yawAnchor = pr.yaw;
-    document.querySelectorAll('.ori-btn').forEach(ob => ob.classList.toggle('mode-active', ob.dataset.deg === (pr.ori || 'gates')));
-    state.goalCam = { tx: pr.tx, tz: pr.tz, yaw: pr.yaw, pitch: pr.pitch, dist: pr.dist };
+    document.querySelectorAll('.ori-btn').forEach(ob => ob.classList.toggle('mode-active', ob.dataset.deg === (pr.ori || '0')));
+    state.goalCam = { tx: pr.tx, tz: pr.tz, yaw: pr.yaw, pitch: pr.pitch, dist: responsiveDist(pr.dist) };
   }
 });
 
@@ -1308,7 +1380,7 @@ function setOrientation(key, instant = false) {
     gates:      { tx: 4, tz: -6, yaw: -1.3661, pitch: 0.34, dist: 235 }
   };
   const k = cfgMap[String(key)] ? String(key) : '0';
-  const target = { ...cfgMap[k] };
+  const target = { ...cfgMap[k], dist: responsiveDist(cfgMap[k].dist) };
   state.yawAnchor = target.yaw;
   document.querySelectorAll('.ori-btn').forEach(b => b.classList.toggle('mode-active', b.dataset.deg === k));
   try { localStorage.setItem('uag_ori_v6', k); } catch (_) {}
@@ -1318,10 +1390,17 @@ function setOrientation(key, instant = false) {
 document.querySelectorAll('.ori-btn').forEach(b => {
   b.onclick = () => setOrientation(b.dataset.deg);
 });
+let appliedSavedOri = false;
 try {
   const savedOri = localStorage.getItem('uag_ori_v6');
-  if (savedOri && ['0','90','180','gates'].includes(savedOri)) setOrientation(savedOri, true);
+  if (savedOri && ['0','90','180','gates'].includes(savedOri)) {
+    setOrientation(savedOri, true);
+    appliedSavedOri = true;
+  }
 } catch (_) {}
+if (!appliedSavedOri) state.cam.dist = responsiveDist(state.cam.dist);
+syncNavUI();
+window.addEventListener('resize', () => { resize(); syncNavUI(); });
 document.getElementById('btnReset').onclick = () => setOrientation('0');
 document.getElementById('btnCompass').onclick = () => {
   state.yawAnchor = 0;
@@ -1345,8 +1424,9 @@ document.getElementById('btnHelp').onclick = () => document.getElementById('lege
 document.getElementById('btnCloseHelp').onclick = () => document.getElementById('legendModal').classList.remove('open');
 document.getElementById('legendModal').onclick = e => { if (e.target.id === 'legendModal') e.currentTarget.classList.remove('open'); };
 
-// ====== Mouse & Touch Pan-First / Orbit / Pick ======
-let drag = null, moved = 0;
+// ====== Mouse & Multi-Touch (Pinch-Zoom + Pan-First + Orbit + Tap Pick) ======
+const activePointers = new Map();
+let drag = null, pinch = null, moved = 0;
 function hitTest(x, y) {
   for (let i = pinHitboxes.length - 1; i >= 0; i--) {
     const h = pinHitboxes[i];
@@ -1359,17 +1439,57 @@ function hitTest(x, y) {
   return null;
 }
 
+function panByPx(dx, dy) {
+  const fovScale = Math.min(W, H) * 1.15;
+  const worldPerPx = state.cam.dist / fovScale;
+  const sinP = Math.max(0.18, Math.sin(state.cam.pitch));
+  const wxDx = dx * worldPerPx;
+  const wxDy = (dy * worldPerPx) / sinP;
+  const cy = Math.cos(state.cam.yaw), sy = Math.sin(state.cam.yaw);
+  state.cam.tx = Math.max(-105, Math.min(105, state.cam.tx - wxDx * cy + wxDy * sy));
+  state.cam.tz = Math.max(-95, Math.min(95, state.cam.tz + wxDx * sy + wxDy * cy));
+}
+
+function getPinchState() {
+  const pts = [...activePointers.values()];
+  const dx = pts[1].x - pts[0].x, dy = pts[1].y - pts[0].y;
+  return {
+    dist: Math.max(8, Math.hypot(dx, dy)),
+    cx: (pts[0].x + pts[1].x) / 2,
+    cy: (pts[0].y + pts[1].y) / 2
+  };
+}
+
 canvas.addEventListener('pointerdown', e => {
   state.goalCam = null;
-  const wantsRot = state.dragMode === 'rotate' ? !(e.button === 2 || e.shiftKey) : (e.button === 2 || e.shiftKey);
-  drag = { x: e.clientX, y: e.clientY, rotate: wantsRot };
-  moved = 0;
-  canvas.setPointerCapture(e.pointerId);
+  activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
+  if (activePointers.size === 1) {
+    const wantsRot = state.dragMode === 'rotate' ? !(e.button === 2 || e.shiftKey) : (e.button === 2 || e.shiftKey);
+    drag = { x: e.clientX, y: e.clientY, rotate: wantsRot };
+    pinch = null;
+    moved = 0;
+  } else if (activePointers.size === 2) {
+    drag = null;
+    pinch = getPinchState();
+    moved = 999; // prevent accidental tap after pinch
+  }
 });
 canvas.addEventListener('contextmenu', e => e.preventDefault());
 canvas.addEventListener('pointermove', e => {
+  if (activePointers.has(e.pointerId)) {
+    activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  }
   const rect = canvas.getBoundingClientRect();
   const px = e.clientX - rect.left, py = e.clientY - rect.top;
+  if (activePointers.size === 2 && pinch) {
+    const next = getPinchState();
+    const scaleRatio = pinch.dist / next.dist;
+    state.cam.dist = Math.max(40, Math.min(350, state.cam.dist * scaleRatio));
+    panByPx(next.cx - pinch.cx, next.cy - pinch.cy);
+    pinch = next;
+    return;
+  }
   if (!drag) {
     state.hoveredId = state.isPicking ? null : hitTest(px, py);
     canvas.style.cursor = state.isPicking ? 'crosshair' : state.hoveredId ? 'pointer' : 'grab';
@@ -1379,23 +1499,25 @@ canvas.addEventListener('pointermove', e => {
   moved += Math.hypot(dx, dy);
   drag.x = e.clientX; drag.y = e.clientY;
   if (!drag.rotate) {
-    const fovScale = Math.min(W, H) * 1.15;
-    const worldPerPx = state.cam.dist / fovScale;
-    const sinP = Math.max(0.18, Math.sin(state.cam.pitch));
-    const wxDx = dx * worldPerPx;
-    const wxDy = (dy * worldPerPx) / sinP;
-    const cy = Math.cos(state.cam.yaw), sy = Math.sin(state.cam.yaw);
-    state.cam.tx = Math.max(-105, Math.min(105, state.cam.tx - wxDx * cy + wxDy * sy));
-    state.cam.tz = Math.max(-95, Math.min(95, state.cam.tz + wxDx * sy + wxDy * cy));
+    panByPx(dx, dy);
   } else {
     const nextYaw = state.cam.yaw - dx * 0.0065;
     state.cam.yaw = Math.atan2(Math.sin(nextYaw), Math.cos(nextYaw));
     state.cam.pitch = Math.max(0.14, Math.min(1.38, state.cam.pitch + dy * 0.0055));
   }
 });
-canvas.addEventListener('pointerup', e => {
+function endPointer(e, isCancel) {
+  activePointers.delete(e.pointerId);
+  if (activePointers.size === 1) {
+    const rem = [...activePointers.values()][0];
+    drag = { x: rem.x, y: rem.y, rotate: state.dragMode === 'rotate' };
+    pinch = null;
+    return;
+  }
+  pinch = null;
   if (!drag) return;
-  const wasClick = moved < 6;
+  const tapThresh = e.pointerType === 'touch' ? 11 : 6;
+  const wasClick = !isCancel && moved < tapThresh;
   drag = null;
   if (!wasClick) return;
   const rect = canvas.getBoundingClientRect();
@@ -1413,7 +1535,9 @@ canvas.addEventListener('pointerup', e => {
   }
   const hit = hitTest(px, py);
   if (hit) selectPoi(hit);
-});
+}
+canvas.addEventListener('pointerup', e => endPointer(e, false));
+canvas.addEventListener('pointercancel', e => endPointer(e, true));
 canvas.addEventListener('wheel', e => {
   e.preventDefault();
   state.goalCam = null;
