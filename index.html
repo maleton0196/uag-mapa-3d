@@ -6,31 +6,40 @@
   <title>Mapa Virtual 3D — Ciudad Universitaria UAG</title>
   <style>
     :root {
-      --crimson: #7c1d25;
-      --crimson-dark: #5e1219;
-      --gold: #d49b1a;
-      --gold-bright: #e5a823;
-      --gold-soft: #fff7e2;
-      --orange: #d49b1a;
-      --navy: #162436;
-      --cantera: #faf8f4;
-      --surface: rgba(250, 248, 244, 0.96);
+      --crimson: #6e1322;
+      --crimson-dark: #540a17;
+      --crimson-soft: #fdf1f2;
+      --crimson-border: #edd0d5;
+      --gold: #c98726;
+      --gold-hdr: #cc842f;
+      --gold-bright: #f29100;
+      --gold-soft: #fffbe6;
+      --gold-border: #edd8ad;
+      --orange: #c98726;
+      --navy: #1f1b1d;
+      --cantera: #faf9f5;
+      --surface: rgba(250, 249, 245, 0.97);
       --surface-solid: #ffffff;
-      --muted-bg: #f1ede6;
-      --border: rgba(124, 29, 37, 0.14);
-      --text: #162436;
-      --text-muted: #556173;
-      --shadow: 0 10px 28px rgba(22, 36, 54, 0.16);
-      --shadow-sm: 0 3px 10px rgba(22, 36, 54, 0.11);
+      --muted-bg: #f3efe7;
+      --border: rgba(110, 19, 34, 0.14);
+      --border-soft: #e9e2d7;
+      --text: #1f1b1d;
+      --text-muted: #5c5558;
+      --shadow: 0 12px 30px rgba(42, 16, 22, 0.16);
+      --shadow-sm: 0 3px 10px rgba(42, 16, 22, 0.10);
     }
     *, *::before, *::after { box-sizing: border-box; }
     html, body {
       margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
-      font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-      color: var(--text); background: #d6e4ef; user-select: none;
+      font-family: 'Segoe UI', system-ui, -apple-system, Roboto, sans-serif;
+      color: var(--text); background: #faf9f5; user-select: none;
     }
     button, input, select { font-family: inherit; }
     .app { position: relative; width: 100%; height: 100%; overflow: hidden; }
+    .app::after {
+      content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 3px; z-index: 45; pointer-events: none;
+      background: linear-gradient(90deg, var(--crimson) 0%, var(--crimson) 50%, var(--gold) 50%, var(--gold) 100%);
+    }
     canvas#map3d {
       position: absolute; inset: 0; width: 100%; height: 100%; display: block;
       cursor: grab; touch-action: none;
@@ -44,34 +53,37 @@
       display: flex; flex-direction: column; gap: 8px; pointer-events: none;
     }
     .top-row {
-      position: relative; z-index: 36; display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+      position: relative; z-index: 36; display: flex; align-items: center; gap: 9px; flex-wrap: wrap;
     }
     .brand {
-      pointer-events: auto; display: flex; align-items: center; gap: 9px;
-      padding: 6px 12px 6px 8px; background: var(--surface); backdrop-filter: blur(12px);
-      border: 1px solid var(--border); border-bottom: 2px solid var(--gold);
+      pointer-events: auto; display: flex; align-items: center; gap: 10px;
+      padding: 6px 12px 6px 9px; background: #ffffff;
+      border: 1px solid var(--border-soft); border-bottom: 2.5px solid var(--crimson);
       border-radius: 14px; box-shadow: var(--shadow-sm);
     }
-    .brand-crest {
-      width: 36px; height: 34px; border-radius: 10px; flex-shrink: 0;
-      background: linear-gradient(145deg, var(--crimson) 0%, var(--crimson-dark) 100%);
-      border: 1.5px solid var(--gold);
-      display: flex; align-items: center; justify-content: center;
-      box-shadow: inset 0 1px 0 rgba(255,255,255,0.18);
+    .uag-asu-svg { width: 104px; height: 34px; display: block; flex-shrink: 0; }
+    .uag-wing-icon { display: none; width: 46px; height: 20px; flex-shrink: 0; }
+    .brand-div { width: 1px; height: 26px; background: var(--border-soft); flex-shrink: 0; }
+    .brand-txt h1 { margin: 0; font-size: 13px; font-weight: 800; line-height: 1.15; color: var(--crimson); }
+    .brand-txt span { display: block; font-size: 10px; font-weight: 700; color: var(--gold); letter-spacing: 0.03em; text-transform: uppercase; }
+    .brand-motto {
+      pointer-events: auto; display: inline-flex; align-items: center; justify-content: center;
+      padding: 5px 10px; background: #ffffff; border: 1px solid var(--border-soft);
+      border-bottom: 2.5px solid var(--gold); border-radius: 12px; box-shadow: var(--shadow-sm);
+      margin-left: auto;
     }
-    .brand-crest svg { width: 28px; height: 26px; display: block; }
-    .brand-txt h1 { margin: 0; font-size: 13.5px; font-weight: 800; line-height: 1.15; color: var(--crimson-dark); }
-    .brand-txt span { display: block; font-size: 10.5px; font-weight: 700; color: #9c6b04; letter-spacing: 0.02em; }
+    .ve-mas-alla-svg { width: 92px; height: 28px; display: block; }
+    @media (max-width: 1120px) { .brand-motto { display: none; } }
 
     .search-wrap {
-      pointer-events: auto; position: relative; flex: 1; min-width: 180px; max-width: 350px;
+      pointer-events: auto; position: relative; flex: 1; min-width: 175px; max-width: 340px;
     }
     .search-shell {
-      display: flex; align-items: center; gap: 8px; background: var(--surface);
-      backdrop-filter: blur(12px); border: 1px solid var(--border); border-radius: 14px;
+      display: flex; align-items: center; gap: 8px; background: #ffffff;
+      border: 1px solid var(--border-soft); border-radius: 14px;
       padding: 8px 12px; box-shadow: var(--shadow-sm);
     }
-    .search-shell:focus-within { border-color: var(--crimson); box-shadow: 0 0 0 2px rgba(124,29,37,0.12); }
+    .search-shell:focus-within { border-color: var(--crimson); box-shadow: 0 0 0 2.5px rgba(110,19,34,0.12); }
     .search-shell input {
       width: 100%; border: none; outline: none; background: transparent;
       font-size: 13px; color: var(--text);
@@ -84,7 +96,7 @@
     .clear-btn.show { display: inline-flex; }
     .dropdown {
       position: absolute; top: calc(100% + 5px); left: 0; right: 0; z-index: 60;
-      background: var(--surface-solid); border: 1px solid var(--border); border-radius: 12px;
+      background: var(--surface-solid); border: 1px solid var(--border-soft); border-radius: 13px;
       box-shadow: var(--shadow); max-height: 300px; overflow-y: auto; padding: 5px; display: none;
     }
     .dropdown.open { display: block; }
@@ -92,7 +104,7 @@
       width: 100%; display: flex; align-items: center; gap: 9px; padding: 7px 9px;
       border: none; background: transparent; border-radius: 8px; text-align: left; cursor: pointer;
     }
-    .drop-item:hover { background: var(--muted-bg); }
+    .drop-item:hover { background: var(--cantera); }
     .drop-code {
       min-width: 30px; height: 24px; padding: 0 6px; border-radius: 7px; font-size: 11px;
       font-weight: 800; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
@@ -104,23 +116,23 @@
       pointer-events: auto; display: flex; align-items: center; gap: 5px; flex-wrap: wrap;
     }
     .top-seg {
-      display: inline-flex; background: var(--surface); backdrop-filter: blur(12px);
-      border: 1px solid var(--border); border-radius: 12px; overflow: hidden; box-shadow: var(--shadow-sm);
+      display: inline-flex; background: #ffffff;
+      border: 1px solid var(--border-soft); border-radius: 12px; overflow: hidden; box-shadow: var(--shadow-sm);
     }
     .top-seg button {
       border: none; background: transparent; color: var(--text); padding: 7px 9px;
       font-size: 11.5px; font-weight: 700; cursor: pointer; white-space: nowrap;
       display: inline-flex; align-items: center; gap: 4px;
     }
-    .top-seg button + button { border-left: 1px solid var(--border); }
+    .top-seg button + button { border-left: 1px solid var(--border-soft); }
     .top-seg button.mode-active { background: var(--crimson); color: #fff; }
     .top-act-btn {
-      border: 1px solid var(--border); background: var(--surface); backdrop-filter: blur(12px);
+      border: 1px solid var(--border-soft); background: #ffffff;
       color: var(--text); border-radius: 12px; padding: 7px 9px; font-size: 11.5px;
       font-weight: 700; cursor: pointer; box-shadow: var(--shadow-sm); white-space: nowrap;
       display: inline-flex; align-items: center; gap: 4px;
     }
-    .top-act-btn:hover { background: var(--muted-bg); }
+    .top-act-btn:hover { background: var(--cantera); }
     .top-act-btn.gps-active { background: #138ca3; border-color: #138ca3; color: #fff; }
 
     .cat-strip {
@@ -130,76 +142,93 @@
     .cat-strip::-webkit-scrollbar { display: none; }
     .cat-chip {
       display: inline-flex; align-items: center; gap: 6px; padding: 5px 11px;
-      border-radius: 999px; border: 1px solid var(--border); background: var(--surface);
-      backdrop-filter: blur(10px); color: var(--text); font-size: 12px; font-weight: 700;
-      white-space: nowrap; cursor: pointer; box-shadow: 0 2px 5px rgba(22,36,54,0.07);
+      border-radius: 999px; border: 1px solid var(--border-soft); background: #ffffff;
+      color: var(--text); font-size: 12px; font-weight: 700;
+      white-space: nowrap; cursor: pointer; box-shadow: 0 2px 5px rgba(42,16,22,0.07);
     }
     .cat-chip.edificios-chip:not(.active) {
-      border-color: rgba(124,29,37,0.34); background: #fff9f2; color: var(--crimson-dark);
+      border-color: var(--crimson-border); background: var(--crimson-soft); color: var(--crimson);
     }
     .cat-chip.active { background: var(--crimson); border-color: var(--crimson); color: #fff; }
     .cat-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
 
-    /* Location Panel */
+    /* Executive Card Panels (PPTX-inspired full-bleed Guinda & Ochre-Gold headers) */
     .loc-panel {
-      position: absolute; top: 114px; left: 12px; z-index: 25; width: 332px;
-      max-height: calc(100vh - 195px); overflow-y: auto; background: var(--surface);
-      backdrop-filter: blur(14px); border: 1px solid var(--border); border-top: 3px solid var(--crimson);
-      border-radius: 16px; box-shadow: var(--shadow); padding: 13px 14px; display: none; flex-direction: column; gap: 8px;
+      position: absolute; top: 114px; left: 12px; z-index: 25; width: 336px;
+      max-height: calc(100vh - 195px); overflow-y: auto; background: var(--cantera);
+      border: 1px solid var(--border-soft); border-radius: 16px; box-shadow: var(--shadow);
+      display: none; flex-direction: column;
     }
     .loc-panel.open { display: flex; }
-    .loc-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-    .loc-pill { padding: 3px 9px; border-radius: 7px; font-size: 11.5px; font-weight: 800; }
-    .loc-cat { font-size: 11px; font-weight: 700; color: var(--text-muted); flex: 1; }
+    .card-hdr {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 10px 12px; color: #fff; flex-shrink: 0;
+    }
+    .card-hdr.guinda { background: linear-gradient(135deg, var(--crimson) 0%, var(--crimson-dark) 100%); }
+    .card-hdr.ochre { background: linear-gradient(135deg, var(--gold-hdr) 0%, #b5731a 100%); }
+    .hdr-pill {
+      padding: 3px 9px; border-radius: 999px; font-size: 10.5px; font-weight: 800;
+      letter-spacing: 0.04em; text-transform: uppercase;
+      background: rgba(255,255,255,0.2); color: #fff; white-space: nowrap;
+    }
+    .loc-pill { padding: 3px 9px; border-radius: 999px; font-size: 11.5px; font-weight: 800; background: #ffffff !important; color: var(--crimson) !important; box-shadow: 0 1px 3px rgba(0,0,0,0.14); }
+    .loc-cat { font-size: 11px; font-weight: 700; color: rgba(255,255,255,0.92); flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .x-btn {
-      border: none; background: var(--muted-bg); color: var(--text-muted);
-      width: 28px; height: 28px; border-radius: 50%; cursor: pointer; font-size: 15px;
+      border: none; background: rgba(255,255,255,0.2); color: #fff;
+      width: 26px; height: 26px; border-radius: 50%; cursor: pointer; font-size: 14px; font-weight: 700;
       display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
     }
-    .loc-title { margin: 0; font-size: 16px; font-weight: 800; line-height: 1.25; color: var(--navy); }
-    .loc-zone { margin: 0; font-size: 12px; font-weight: 700; color: var(--crimson); }
+    .x-btn:hover { background: rgba(255,255,255,0.32); }
+    .x-btn.dark { background: var(--muted-bg); color: var(--text-muted); }
+    .panel-body {
+      padding: 11px 13px 13px; display: flex; flex-direction: column; gap: 8px;
+      border-bottom: 3px solid transparent;
+      border-image: linear-gradient(90deg, var(--crimson) 50%, var(--gold) 50%) 1;
+    }
+    .loc-title { margin: 0; font-size: 16px; font-weight: 800; line-height: 1.25; color: var(--text); }
+    .loc-zone { margin: 0; font-size: 11.5px; font-weight: 700; color: var(--crimson); }
     .loc-badge-taller {
       display: inline-flex; align-items: center; gap: 5px; align-self: flex-start;
-      background: var(--gold-soft); border: 1px solid rgba(212,155,26,0.45); color: #7a5200;
-      padding: 3px 8px; border-radius: 999px; font-size: 11px; font-weight: 700;
+      background: var(--gold-soft); border: 1px solid var(--gold-border); color: #8c5a08;
+      padding: 3px 9px; border-radius: 999px; font-size: 10.5px; font-weight: 800; letter-spacing: 0.02em;
     }
-    .loc-desc { margin: 0; font-size: 12.5px; line-height: 1.45; color: var(--text-muted); }
+    .loc-desc { margin: 0; font-size: 12px; line-height: 1.45; color: var(--text-muted); }
     .quick-orig-box {
-      display: none; flex-direction: column; gap: 5px;
-      background: #fff; border: 1px solid rgba(124,29,37,0.14); border-radius: 11px; padding: 8px 9px;
+      display: none; flex-direction: column; gap: 6px;
+      background: #ffffff; border: 1px solid var(--border-soft); border-radius: 11px; padding: 8px 10px;
     }
     .quick-orig-box.open { display: flex; }
-    .quick-orig-label { font-size: 11px; font-weight: 700; color: var(--text-muted); }
+    .quick-orig-label { font-size: 10.5px; font-weight: 800; color: var(--crimson); text-transform: uppercase; letter-spacing: 0.03em; }
     .quick-orig-row { display: flex; gap: 5px; flex-wrap: wrap; }
     .quick-chip {
-      border: 1px solid var(--border); background: var(--cantera); color: var(--navy);
-      border-radius: 999px; padding: 5px 9px; font-size: 11px; font-weight: 700;
+      border: 1px solid var(--gold-border); background: var(--gold-soft); color: #7c4d07;
+      border-radius: 999px; padding: 4px 9px; font-size: 11px; font-weight: 700;
       cursor: pointer; white-space: nowrap; display: inline-flex; align-items: center; gap: 4px;
     }
-    .quick-chip:hover { border-color: var(--crimson); background: #fff; }
-    .quick-chip.gps { border-color: rgba(19,140,163,0.4); background: #eef9fc; color: #0e6375; }
+    .quick-chip:hover { border-color: var(--gold); background: #fff2cc; }
+    .quick-chip.gps { border-color: #bfe3eb; background: #eef9fc; color: #0e6375; }
     .loc-actions { display: flex; gap: 7px; flex-wrap: wrap; margin-top: 2px; }
     .btn-pri {
       flex: 1; border: none; background: linear-gradient(135deg, var(--crimson), var(--crimson-dark));
       color: #fff; border-radius: 10px; padding: 9px 11px; font-size: 12.5px; font-weight: 700;
-      cursor: pointer; box-shadow: 0 2px 8px rgba(124,29,37,0.25);
+      cursor: pointer; box-shadow: 0 2px 8px rgba(110,19,34,0.25);
     }
-    .btn-pri:hover { filter: brightness(1.06); }
+    .btn-pri:hover { filter: brightness(1.07); }
     .btn-sec {
-      border: 1px solid var(--border); background: #fff; color: var(--text); border-radius: 10px;
+      border: 1px solid var(--border-soft); background: #ffffff; color: var(--text); border-radius: 10px;
       padding: 8px 10px; font-size: 12px; font-weight: 700; cursor: pointer;
     }
-    .btn-sec.active { background: var(--gold-soft); border-color: var(--gold); color: #875b00; }
-    .nearby-box { border-top: 1px solid var(--border); padding-top: 8px; }
+    .btn-sec.active { background: var(--crimson-soft); border-color: var(--crimson-border); color: var(--crimson); }
+    .nearby-box { border-top: 1px solid var(--border-soft); padding-top: 8px; }
     .nearby-box h3 {
-      margin: 0 0 6px; font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-muted);
+      margin: 0 0 6px; font-size: 10px; text-transform: uppercase; letter-spacing: 0.05em; font-weight: 800; color: var(--text-muted);
     }
     .nearby-item {
-      width: 100%; border: 1px solid rgba(22,36,54,0.08); background: #fff; border-radius: 8px;
+      width: 100%; border: 1px solid var(--border-soft); background: #ffffff; border-radius: 9px;
       padding: 6px 9px; margin-bottom: 5px; display: flex; align-items: center; gap: 7px;
       text-align: left; cursor: pointer; font-size: 12px;
     }
-    .nearby-item:hover { background: var(--muted-bg); }
+    .nearby-item:hover { background: var(--crimson-soft); border-color: var(--crimson-border); }
 
     /* Navigation Launcher & Panel */
     .nav-launcher {
@@ -211,46 +240,52 @@
       box-shadow: var(--shadow); cursor: pointer; display: inline-flex; align-items: center; gap: 7px;
     }
     .nav-launcher-btn.route-live {
-      background: var(--navy); border-color: var(--gold-bright);
+      background: linear-gradient(135deg, #271a1d, #161012); border-color: var(--gold-bright);
     }
     .nav-launcher-btn span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .nav-panel {
-      position: absolute; top: 114px; right: 74px; z-index: 28; width: 328px;
-      max-height: calc(100vh - 195px); overflow-y: auto; background: var(--surface);
-      backdrop-filter: blur(14px); border: 1px solid var(--border); border-top: 3px solid var(--gold);
-      border-radius: 16px; box-shadow: var(--shadow); padding: 13px 14px; display: none; flex-direction: column; gap: 9px;
+      position: absolute; top: 114px; right: 74px; z-index: 28; width: 334px;
+      max-height: calc(100vh - 195px); overflow-y: auto; background: var(--cantera);
+      border: 1px solid var(--border-soft); border-radius: 16px; box-shadow: var(--shadow);
+      display: none; flex-direction: column;
     }
     .nav-panel.open { display: flex; }
-    .nav-field { display: flex; flex-direction: column; gap: 4px; }
-    .nav-field label { font-size: 11.5px; font-weight: 700; color: var(--text-muted); display: flex; align-items: center; gap: 6px; }
+    .nav-field {
+      display: flex; flex-direction: column; gap: 5px;
+      background: #ffffff; border: 1px solid var(--border-soft); border-radius: 11px; padding: 8px 10px;
+    }
+    .nav-field label { font-size: 10.5px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.03em; color: var(--text-muted); display: flex; align-items: center; gap: 6px; }
     .dot-o { width: 8px; height: 8px; border-radius: 50%; background: var(--gold-bright); display: inline-block; }
     .dot-d { width: 8px; height: 8px; border-radius: 50%; background: var(--crimson); display: inline-block; }
     .nav-row { display: flex; gap: 6px; align-items: center; }
     .nav-row select {
-      flex: 1; min-width: 0; border: 1px solid var(--border); background: #fff;
-      border-radius: 9px; padding: 7px 9px; font-size: 12px; color: var(--text);
+      flex: 1; min-width: 0; border: 1px solid var(--border-soft); background: var(--cantera);
+      border-radius: 8px; padding: 6px 8px; font-size: 12px; color: var(--text); font-weight: 600;
     }
     .pick-btn {
-      border: 1px solid var(--gold); background: var(--gold-soft); color: #875b00; border-radius: 9px;
-      padding: 7px 9px; font-size: 11.5px; font-weight: 700; cursor: pointer; white-space: nowrap;
+      border: 1px solid var(--gold-border); background: var(--gold-soft); color: #8c5a08; border-radius: 8px;
+      padding: 6px 9px; font-size: 11px; font-weight: 800; cursor: pointer; white-space: nowrap;
     }
-    .pick-btn.active { background: var(--gold); color: #fff; }
+    .pick-btn.active { background: var(--gold); color: #fff; border-color: var(--gold); }
     .pick-tip {
-      background: var(--gold-soft); border: 1px solid rgba(212,155,26,0.5); color: #7a5200;
+      background: var(--gold-soft); border: 1px solid var(--gold-border); color: #7c4d07;
       border-radius: 9px; padding: 8px 10px; font-size: 11.5px; display: none;
     }
     .pick-tip.open { display: block; }
-    .route-box { border-top: 1px solid var(--border); padding-top: 8px; display: none; flex-direction: column; gap: 7px; }
+    .route-box {
+      background: #ffffff; border: 1px solid var(--border-soft); border-radius: 11px; padding: 9px 10px;
+      display: none; flex-direction: column; gap: 7px;
+    }
     .route-box.open { display: flex; }
-    .route-metrics { display: flex; align-items: center; gap: 7px; font-size: 12.5px; flex-wrap: wrap; }
-    .route-metrics strong { font-size: 15px; color: var(--crimson); }
-    .steps-list { margin: 0; padding-left: 17px; font-size: 12px; line-height: 1.42; color: var(--text-muted); display: flex; flex-direction: column; gap: 4px; }
+    .route-metrics { display: flex; align-items: center; gap: 5px; font-size: 12px; flex-wrap: wrap; }
+    .route-metrics strong { font-size: 14px; color: var(--crimson); }
+    .steps-list { margin: 0; padding-left: 17px; font-size: 11.8px; line-height: 1.45; color: var(--text-muted); display: flex; flex-direction: column; gap: 4px; }
 
     /* Presets & Right Controls */
     .presets-bar {
       position: absolute; bottom: 16px; left: 50%; transform: translateX(-50%); z-index: 20;
-      display: flex; gap: 4px; padding: 4px; background: var(--surface); backdrop-filter: blur(10px);
-      border: 1px solid var(--border); border-radius: 999px; box-shadow: var(--shadow-sm);
+      display: flex; gap: 4px; padding: 4px; background: #ffffff;
+      border: 1px solid var(--border-soft); border-radius: 999px; box-shadow: var(--shadow-sm);
       max-width: calc(100vw - 340px); overflow-x: auto; scrollbar-width: none;
     }
     .presets-bar::-webkit-scrollbar { display: none; }
@@ -268,17 +303,17 @@
       display: flex; flex-direction: column; align-items: center; gap: 7px;
     }
     .hud-btn {
-      width: 40px; height: 40px; border-radius: 50%; border: 1px solid var(--border);
-      background: var(--surface); backdrop-filter: blur(10px); color: var(--text);
+      width: 40px; height: 40px; border-radius: 50%; border: 1px solid var(--border-soft);
+      background: #ffffff; color: var(--text);
       font-size: 15px; font-weight: 700; cursor: pointer; box-shadow: var(--shadow-sm);
       display: flex; flex-direction: column; align-items: center; justify-content: center;
     }
     .hud-btn.active { background: var(--crimson); border-color: var(--crimson); color: #fff; }
     .hud-btn.gps-active { background: #138ca3; border-color: #138ca3; color: #fff; }
-    .compass-btn { width: 46px; height: 46px; border-color: rgba(212,155,26,0.45); }
+    .compass-btn { width: 46px; height: 46px; border-color: var(--gold-border); }
     .compass-lbl { font-size: 6.5px; font-weight: 800; color: var(--crimson); letter-spacing: 0.02em; }
     .hud-stack {
-      display: flex; flex-direction: column; background: var(--surface); border: 1px solid var(--border);
+      display: flex; flex-direction: column; background: #ffffff; border: 1px solid var(--border-soft);
       border-radius: 19px; overflow: hidden; box-shadow: var(--shadow-sm);
     }
     .hud-stack button {
@@ -286,41 +321,44 @@
       font-size: 15px; font-weight: 700; color: var(--text);
     }
     .hud-stack button.mode-active { background: var(--crimson); color: #fff; }
-    .hud-stack button + button { border-top: 1px solid var(--border); }
+    .hud-stack button + button { border-top: 1px solid var(--border-soft); }
     .gps-btn {
-      border: 1px solid #138ca3; background: #eef9fc; color: #0e6375; border-radius: 9px;
-      padding: 7px 9px; font-size: 11.5px; font-weight: 700; cursor: pointer; white-space: nowrap;
+      border: 1px solid #bfe3eb; background: #eef9fc; color: #0e6375; border-radius: 8px;
+      padding: 6px 9px; font-size: 11px; font-weight: 800; cursor: pointer; white-space: nowrap;
     }
-    .gps-btn.active { background: #138ca3; color: #fff; }
+    .gps-btn.active { background: #138ca3; color: #fff; border-color: #138ca3; }
     .gps-banner {
-      background: #eef9fc; border: 1px solid rgba(19,140,163,0.4); color: #0b5d6d;
+      background: #eef9fc; border: 1px solid #bfe3eb; color: #0b5d6d;
       border-radius: 9px; padding: 8px 10px; font-size: 11.5px; line-height: 1.4; display: none;
     }
     .gps-banner.open { display: block; }
 
     /* Legend Modal */
     .modal-bg {
-      position: fixed; inset: 0; z-index: 60; background: rgba(15,23,35,0.45);
+      position: fixed; inset: 0; z-index: 60; background: rgba(31, 18, 22, 0.5);
       backdrop-filter: blur(4px); display: none; align-items: center; justify-content: center; padding: 14px;
     }
     .modal-bg.open { display: flex; }
     .modal-card {
-      width: 100%; max-width: 620px; max-height: 84vh; overflow-y: auto; background: var(--cantera);
-      border-top: 4px solid var(--crimson); border-radius: 18px; box-shadow: var(--shadow);
-      padding: 18px; display: flex; flex-direction: column; gap: 12px;
+      width: 100%; max-width: 640px; max-height: 86vh; overflow-y: auto; background: var(--cantera);
+      border-radius: 18px; box-shadow: var(--shadow); display: flex; flex-direction: column;
+      border: 1px solid var(--border-soft);
+    }
+    .modal-brand-strip {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+      background: #ffffff; border: 1px solid var(--border-soft); border-radius: 12px; padding: 9px 12px;
     }
     .legend-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 8px; }
-    .legend-item { display: flex; align-items: flex-start; gap: 9px; padding: 8px; background: #fff; border: 1px solid var(--border); border-radius: 10px; font-size: 12px; }
+    .legend-item { display: flex; align-items: flex-start; gap: 9px; padding: 8px; background: #ffffff; border: 1px solid var(--border-soft); border-radius: 10px; font-size: 12px; }
     .swatch { width: 13px; height: 13px; border-radius: 4px; margin-top: 2px; flex-shrink: 0; }
 
     @media (max-width: 780px) {
       .top-actions { display: none; }
       .top-hud { top: 8px; left: 8px; right: 8px; gap: 6px; }
       .top-row { gap: 6px; flex-wrap: nowrap; }
-      .brand { padding: 4px 8px 4px 5px; border-radius: 11px; gap: 6px; flex-shrink: 0; }
-      .brand-crest { width: 30px; height: 28px; border-radius: 8px; }
-      .brand-crest svg { width: 22px; height: 20px; }
-      .brand-txt h1 { font-size: 11.5px; white-space: nowrap; }
+      .brand { padding: 4px 8px 4px 6px; border-radius: 11px; gap: 7px; flex-shrink: 0; }
+      .uag-asu-svg { width: 78px; height: 26px; }
+      .brand-txt h1 { font-size: 11px; white-space: nowrap; }
       .brand-txt span { display: none; }
       .search-wrap { min-width: 0; max-width: none; flex: 1; }
       .search-shell { padding: 6px 9px; border-radius: 11px; gap: 6px; }
@@ -344,12 +382,16 @@
 
       .loc-panel, .nav-panel {
         top: auto; bottom: 54px; left: 8px; right: 8px; width: auto;
-        max-height: 48vh; padding: 11px 12px; border-radius: 14px; z-index: 42;
+        max-height: 48vh; border-radius: 14px; z-index: 42;
       }
-      .modal-card { padding: 14px; max-height: 86vh; }
+      .card-hdr { padding: 8px 11px; }
+      .panel-body { padding: 9px 11px 11px; gap: 7px; }
+      .modal-card { max-height: 88vh; }
     }
-    @media (max-width: 420px) {
-      .brand-txt { display: none; }
+    @media (max-width: 440px) {
+      .uag-asu-svg, .brand-div, .brand-txt { display: none; }
+      .uag-wing-icon { display: block; }
+      .brand { padding: 4px 6px; }
       .nav-launcher-btn { max-width: 126px; padding: 8px 9px; font-size: 11px; }
       .presets-bar { left: 138px; }
     }
@@ -361,20 +403,42 @@
 
   <header class="top-hud">
     <div class="top-row">
-      <div class="brand" title="Universidad Autónoma de Guadalajara — Ciudad Universitaria">
-        <div class="brand-crest" aria-hidden="true">
-          <svg viewBox="0 0 40 36" fill="none" xmlns="http://www.w3.org/2000/svg">
-            <path d="M5 10C10 10 14 13 17 17H23C26 13 30 10 35 10C32.5 14 29 17 25.5 19.5C29 18.5 32.5 17.5 35 16.5C32 20.5 28 23 23.5 24H16.5C12 23 8 20.5 5 16.5C7.5 17.5 11 18.5 14.5 19.5C11 17 7.5 14 5 10Z" fill="#E5A823"/>
-            <path d="M12 24.5C14.5 23.4 17.5 23.4 20 24.8C22.5 23.4 25.5 23.4 28 24.5V30.5C25.5 29.4 22.5 29.4 20 30.8C17.5 29.4 14.5 29.4 12 30.5V24.5Z" fill="#FAF8F4" stroke="#E5A823" stroke-width="1.2" stroke-linejoin="round"/>
-            <path d="M20 24.8V30.8" stroke="#7C1D25" stroke-width="1.3"/>
-            <circle cx="20" cy="11.5" r="4.2" fill="#E5A823"/>
-            <path d="M17.2 8.8L18.6 6.8L20 8.1L21.4 6.8L22.8 8.8" stroke="#FAF8F4" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round"/>
-            <text x="20" y="13.2" text-anchor="middle" fill="#5E1219" font-size="4.8" font-weight="900" font-family="system-ui,sans-serif">UAG</text>
-          </svg>
-        </div>
+      <div class="brand" title="Universidad Autónoma de Guadalajara · Powered by Arizona State University">
+        <svg class="uag-asu-svg" viewBox="0 0 184 58" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="UAG Powered by Arizona State University">
+          <!-- Radiating UAG Wing Motif -->
+          <path d="M52 38C40 31 28 21 20 8L27 6C34 19 42 29 52 38Z" fill="#6E1322"/>
+          <path d="M52 38C39 32 25 24 15 13L21 11C30 22 40 30 52 38Z" fill="#6E1322"/>
+          <path d="M52 38C38 33 23 27 11 18L17 16C27 24 38 31 52 38Z" fill="#6E1322"/>
+          <path d="M52 38C37 34 21 30 8 23L13 21C25 27 37 32 52 38Z" fill="#6E1322"/>
+          <path d="M52 38C36 35 20 33 6 28L11 26C23 30 37 34 52 38Z" fill="#6E1322"/>
+          <path d="M52 38C36 37 19 36 5 33L9 31C23 33 37 35 52 38Z" fill="#6E1322"/>
+          <path d="M52 38C35 39 18 39 5 38L8 35.5C22 36.5 37 37 52 38Z" fill="#F29100"/>
+          <path d="M52 38C36 40 20 42 7 41.5L9.5 39C23 39.5 37 38.8 52 38Z" fill="#E5A228"/>
+          <!-- Bold UAG Letters with signature gold slash in A -->
+          <path d="M60 6H68.5V24.5C68.5 29.8 71.2 32.5 75.5 32.5C79.8 32.5 82.5 29.8 82.5 24.5V6H91V24.5C91 34.4 85.1 39.5 75.5 39.5C65.9 39.5 60 34.4 60 24.5V6Z" fill="#6E1322"/>
+          <path d="M107.5 6H116.5L130.5 39H121.6L118.8 31.8H105.2L102.4 39H93.6L107.5 6ZM107.6 25.4H116.4L112 13.8L107.6 25.4Z" fill="#6E1322"/>
+          <path d="M98 29.5C105.5 24.2 114.5 21.5 123 21.2L120.5 25.2C113 25.8 106 28 99.5 32L98 29.5Z" fill="#F29100"/>
+          <path d="M150.5 5.4C157.8 5.4 163.2 8.2 166 13.2L159 16.8C157.1 13.5 154.2 12 150.2 12C143.2 12 139.2 16.4 139.2 22.5C139.2 29.1 143.4 33.2 150.4 33.2C154.6 33.2 157.7 31.4 158.9 28.4V26.2H149.6V20.2H166.8V38.8H160.2L159.5 35C157.1 38 153.5 39.6 148.6 39.6C138.2 39.6 130.6 32.7 130.6 22.5C130.6 12.2 138.8 5.4 150.5 5.4Z" fill="#6E1322"/>
+          <!-- Powered by Arizona State University -->
+          <text x="6" y="47.5" fill="#6E1322" font-size="6.4" font-weight="700" font-family="'Segoe UI',system-ui,sans-serif">Powered by</text>
+          <text x="6" y="55.5" fill="#6E1322" font-size="7.6" font-weight="800" font-family="'Segoe UI',system-ui,sans-serif">Arizona State University<tspan font-size="5" dy="-2">®</tspan></text>
+        </svg>
+        <svg class="uag-wing-icon" viewBox="0 0 184 42" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="UAG">
+          <path d="M52 36C40 29 28 19 20 6L27 4C34 17 42 27 52 36Z" fill="#6E1322"/>
+          <path d="M52 36C39 30 25 22 15 11L21 9C30 20 40 28 52 36Z" fill="#6E1322"/>
+          <path d="M52 36C38 31 23 25 11 16L17 14C27 22 38 29 52 36Z" fill="#6E1322"/>
+          <path d="M52 36C37 32 21 28 8 21L13 19C25 25 37 30 52 36Z" fill="#6E1322"/>
+          <path d="M52 36C36 33 20 31 6 26L11 24C23 28 37 32 52 36Z" fill="#6E1322"/>
+          <path d="M52 36C35 37 18 37 5 36L8 33.5C22 34.5 37 35 52 36Z" fill="#F29100"/>
+          <path d="M60 4H68.5V22.5C68.5 27.8 71.2 30.5 75.5 30.5C79.8 30.5 82.5 27.8 82.5 22.5V4H91V22.5C91 32.4 85.1 37.5 75.5 37.5C65.9 37.5 60 32.4 60 22.5V4Z" fill="#6E1322"/>
+          <path d="M107.5 4H116.5L130.5 37H121.6L118.8 29.8H105.2L102.4 37H93.6L107.5 4ZM107.6 23.4H116.4L112 11.8L107.6 23.4Z" fill="#6E1322"/>
+          <path d="M98 27.5C105.5 22.2 114.5 19.5 123 19.2L120.5 23.2C113 23.8 106 26 99.5 30L98 27.5Z" fill="#F29100"/>
+          <path d="M150.5 3.4C157.8 3.4 163.2 6.2 166 11.2L159 14.8C157.1 11.5 154.2 10 150.2 10C143.2 10 139.2 14.4 139.2 20.5C139.2 27.1 143.4 31.2 150.4 31.2C154.6 31.2 157.7 29.4 158.9 26.4V24.2H149.6V18.2H166.8V36.8H160.2L159.5 33C157.1 36 153.5 37.6 148.6 37.6C138.2 37.6 130.6 30.7 130.6 20.5C130.6 10.2 138.8 3.4 150.5 3.4Z" fill="#6E1322"/>
+        </svg>
+        <div class="brand-div"></div>
         <div class="brand-txt">
-          <h1>Ciudad Universitaria UAG</h1>
-          <span>Campus 3D · Sedes y Talleres</span>
+          <h1>Ciudad Universitaria</h1>
+          <span>Sedes y Talleres · Campus 3D</span>
         </div>
       </div>
       <div class="search-wrap">
@@ -398,35 +462,49 @@
         </div>
         <button id="topBtnGps" class="top-act-btn" type="button" title="Detectar tu ubicación real con GPS">📡 GPS</button>
       </div>
+      <div class="brand-motto" title="VE más ALLÁ — Universidad Autónoma de Guadalajara">
+        <svg class="ve-mas-alla-svg" viewBox="0 0 164 52" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="VE más ALLÁ">
+          <text x="6" y="24" fill="#6E1322" font-size="23" font-weight="900" font-family="'Segoe UI',system-ui,sans-serif" letter-spacing="-0.5">VE</text>
+          <path d="M42 6H48L56 15L48 24H42L50 15L42 6Z" fill="#FBE5BA"/>
+          <path d="M54 6H60L68 15L60 24H54L62 15L54 6Z" fill="#F7D08A"/>
+          <path d="M66 6H72L80 15L72 24H66L74 15L66 6Z" fill="#F5B856"/>
+          <path d="M78 6H85L94 15L85 24H78L87 15L78 6Z" fill="#F29E23"/>
+          <path d="M91 6H99L108 15L99 24H91L100 15L91 6Z" fill="#EB8205"/>
+          <text x="14" y="45" fill="#EA8906" font-size="21" font-weight="800" font-style="italic" font-family="Georgia,'Times New Roman',serif">más</text>
+          <text x="66" y="46" fill="#6E1322" font-size="24" font-weight="900" font-family="'Segoe UI',system-ui,sans-serif" letter-spacing="0.3">ALLÁ</text>
+        </svg>
+      </div>
     </div>
     <nav id="catStrip" class="cat-strip" aria-label="Categorías del mapa"></nav>
   </header>
 
   <aside id="locPanel" class="loc-panel" aria-label="Detalle del lugar">
-    <div class="loc-head">
+    <div class="card-hdr guinda">
       <span id="locPill" class="loc-pill"></span>
       <span id="locCat" class="loc-cat"></span>
       <button id="closeLoc" class="x-btn" type="button" aria-label="Cerrar">✕</button>
     </div>
-    <h2 id="locTitle" class="loc-title"></h2>
-    <div id="locTallerBadge" class="loc-badge-taller" style="display:none;">🏛 Sede principal de aulas y talleres</div>
-    <p id="locZone" class="loc-zone"></p>
-    <p id="locDesc" class="loc-desc"></p>
-    <div id="quickOrigBox" class="quick-orig-box">
-      <span class="quick-orig-label">¿Desde dónde caminas? Elige rápido:</span>
-      <div class="quick-orig-row">
-        <button class="quick-chip gps" type="button" data-qorig="gps">📡 Mi GPS</button>
-        <button class="quick-chip" type="button" data-qorig="gate-1">🚪 Puerta 1</button>
-        <button class="quick-chip" type="button" data-qorig="gate-2">🚪 Puerta 2</button>
-        <button class="quick-chip" type="button" data-qorig="pick">📍 Tocar mapa</button>
+    <div class="panel-body">
+      <h2 id="locTitle" class="loc-title"></h2>
+      <div id="locTallerBadge" class="loc-badge-taller" style="display:none;">🏛 Sede principal de aulas y talleres</div>
+      <p id="locZone" class="loc-zone"></p>
+      <p id="locDesc" class="loc-desc"></p>
+      <div id="quickOrigBox" class="quick-orig-box">
+        <span class="quick-orig-label">¿Desde dónde caminas? Elige rápido:</span>
+        <div class="quick-orig-row">
+          <button class="quick-chip gps" type="button" data-qorig="gps">📡 Mi GPS</button>
+          <button class="quick-chip" type="button" data-qorig="gate-1">🚪 Puerta 1</button>
+          <button class="quick-chip" type="button" data-qorig="gate-2">🚪 Puerta 2</button>
+          <button class="quick-chip" type="button" data-qorig="pick">📍 Tocar mapa</button>
+        </div>
       </div>
+      <div class="loc-actions">
+        <button id="btnNavHere" class="btn-pri" type="button">🚶 Cómo llegar aquí</button>
+        <button id="btnSetHere" class="btn-sec" type="button">📍 Estoy aquí</button>
+        <button id="btnFocusHere" class="btn-sec" type="button" title="Enfocar en 3D">🎯</button>
+      </div>
+      <div id="nearbyBox" class="nearby-box"></div>
     </div>
-    <div class="loc-actions">
-      <button id="btnNavHere" class="btn-pri" type="button">🚶 Cómo llegar aquí</button>
-      <button id="btnSetHere" class="btn-sec" type="button">📍 Estoy aquí</button>
-      <button id="btnFocusHere" class="btn-sec" type="button" title="Enfocar en 3D">🎯</button>
-    </div>
-    <div id="nearbyBox" class="nearby-box"></div>
   </aside>
 
   <div id="navLauncher" class="nav-launcher">
@@ -437,34 +515,37 @@
   </div>
 
   <section id="navPanel" class="nav-panel" aria-label="Ubicación y ruta peatonal">
-    <div class="loc-head">
-      <strong style="font-size:14px;color:var(--crimson);">🚶 Ruta Peatonal en Campus</strong>
+    <div class="card-hdr ochre">
+      <strong style="font-size:13.5px;display:inline-flex;align-items:center;gap:6px;">🚶 Ruta Peatonal en Campus</strong>
+      <span class="hdr-pill">A PIE · GPS</span>
       <button id="btnMinNav" class="x-btn" type="button" title="Minimizar">✕</button>
     </div>
-    <div class="nav-field">
-      <label for="selOrigin"><span class="dot-o"></span> Estoy aquí (Punto de partida)</label>
-      <div class="nav-row">
-        <select id="selOrigin"></select>
-        <button id="btnGpsNav" class="gps-btn" type="button" title="Usar ubicación GPS real">📡 GPS</button>
-        <button id="btnPickMap" class="pick-btn" type="button">📍 Marcar</button>
+    <div class="panel-body">
+      <div class="nav-field">
+        <label for="selOrigin"><span class="dot-o"></span> Estoy aquí (Punto de partida)</label>
+        <div class="nav-row">
+          <select id="selOrigin"></select>
+          <button id="btnGpsNav" class="gps-btn" type="button" title="Usar ubicación GPS real">📡 GPS</button>
+          <button id="btnPickMap" class="pick-btn" type="button">📍 Marcar</button>
+        </div>
       </div>
-    </div>
-    <div id="gpsBanner" class="gps-banner"></div>
-    <div class="nav-field">
-      <label for="selDest"><span class="dot-d"></span> Destino (Taller / Edificio)</label>
-      <div class="nav-row">
-        <select id="selDest"></select>
-        <button id="btnSwap" class="btn-sec" type="button" title="Invertir">⇅</button>
+      <div id="gpsBanner" class="gps-banner"></div>
+      <div class="nav-field">
+        <label for="selDest"><span class="dot-d"></span> Destino (Taller / Edificio)</label>
+        <div class="nav-row">
+          <select id="selDest"></select>
+          <button id="btnSwap" class="btn-sec" type="button" title="Invertir">⇅</button>
+        </div>
       </div>
-    </div>
-    <div id="pickTip" class="pick-tip">Toca cualquier punto del campus 3D para fijar tu ubicación <strong>"Estoy aquí"</strong>.</div>
-    <div id="routeBox" class="route-box">
-      <div class="route-metrics">
-        <strong id="rTime"></strong><span>a pie</span><span>·</span><strong id="rDist"></strong>
-        <button id="btnFrameRoute" class="btn-sec" type="button" style="margin-left:auto;padding:4px 8px;font-size:11px;">Encuadrar</button>
-        <button id="btnClearRoute" class="btn-sec" type="button" style="padding:4px 8px;font-size:11px;color:#b71c1c;">Limpiar</button>
+      <div id="pickTip" class="pick-tip">Toca cualquier punto del campus 3D para fijar tu ubicación <strong>"Estoy aquí"</strong>.</div>
+      <div id="routeBox" class="route-box">
+        <div class="route-metrics">
+          <strong id="rTime"></strong><span>a pie</span><span>·</span><strong id="rDist"></strong>
+          <button id="btnFrameRoute" class="btn-sec" type="button" style="margin-left:auto;padding:3px 7px;font-size:10.5px;">Encuadrar</button>
+          <button id="btnClearRoute" class="btn-sec" type="button" style="padding:3px 7px;font-size:10.5px;color:#b71c1c;">Limpiar</button>
+        </div>
+        <ol id="rSteps" class="steps-list"></ol>
       </div>
-      <ol id="rSteps" class="steps-list"></ol>
     </div>
   </section>
 
@@ -492,34 +573,62 @@
 
   <div id="legendModal" class="modal-bg" role="dialog" aria-modal="true">
     <div class="modal-card">
-      <div class="loc-head">
+      <div class="card-hdr guinda">
         <div>
-          <h2 style="margin:0;font-size:17px;color:var(--crimson-dark);">Guía Rápida · Campus Virtual UAG</h2>
-          <p style="margin:2px 0 0;font-size:12px;color:var(--text-muted);">Mapa interactivo oficial de Ciudad Universitaria UAG (orientación Norte arriba)</p>
+          <h2 style="margin:0;font-size:16px;color:#fff;">Guía Rápida · Campus Virtual UAG</h2>
+          <p style="margin:2px 0 0;font-size:11.5px;color:rgba(255,255,255,0.85);">Mapa interactivo oficial de Ciudad Universitaria UAG (Norte arriba)</p>
         </div>
         <button id="btnCloseHelp" class="x-btn" type="button">✕</button>
       </div>
-      <div style="background:#fff;border:1px solid var(--border);padding:10px 12px;border-radius:10px;font-size:12px;line-height:1.5;">
-        <strong>Uso estilo mapa móvil:</strong><br>
-        • Toca cualquier <strong>edificio en 3D</strong> para ver sus áreas y trazar tu ruta en 1 toque.<br>
-        • Arrastra con 1 dedo para mover, haz <strong>doble toque</strong> o <strong>pellizca con 2 dedos</strong> para hacer zoom.<br>
-        • Pulsa <strong>📐</strong> para alternar entre vista a nivel de suelo y vista aérea 3D, o <strong>📡 GPS</strong> para ubicarte en vivo.
+      <div class="panel-body" style="padding:14px 16px;gap:11px;">
+        <div class="modal-brand-strip">
+          <svg style="width:96px;height:31px;" viewBox="0 0 184 58" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <path d="M52 38C40 31 28 21 20 8L27 6C34 19 42 29 52 38Z" fill="#6E1322"/>
+            <path d="M52 38C39 32 25 24 15 13L21 11C30 22 40 30 52 38Z" fill="#6E1322"/>
+            <path d="M52 38C38 33 23 27 11 18L17 16C27 24 38 31 52 38Z" fill="#6E1322"/>
+            <path d="M52 38C37 34 21 30 8 23L13 21C25 27 37 32 52 38Z" fill="#6E1322"/>
+            <path d="M52 38C36 35 20 33 6 28L11 26C23 30 37 34 52 38Z" fill="#6E1322"/>
+            <path d="M52 38C35 39 18 39 5 38L8 35.5C22 36.5 37 37 52 38Z" fill="#F29100"/>
+            <path d="M60 6H68.5V24.5C68.5 29.8 71.2 32.5 75.5 32.5C79.8 32.5 82.5 29.8 82.5 24.5V6H91V24.5C91 34.4 85.1 39.5 75.5 39.5C65.9 39.5 60 34.4 60 24.5V6Z" fill="#6E1322"/>
+            <path d="M107.5 6H116.5L130.5 39H121.6L118.8 31.8H105.2L102.4 39H93.6L107.5 6ZM107.6 25.4H116.4L112 13.8L107.6 25.4Z" fill="#6E1322"/>
+            <path d="M98 29.5C105.5 24.2 114.5 21.5 123 21.2L120.5 25.2C113 25.8 106 28 99.5 32L98 29.5Z" fill="#F29100"/>
+            <path d="M150.5 5.4C157.8 5.4 163.2 8.2 166 13.2L159 16.8C157.1 13.5 154.2 12 150.2 12C143.2 12 139.2 16.4 139.2 22.5C139.2 29.1 143.4 33.2 150.4 33.2C154.6 33.2 157.7 31.4 158.9 28.4V26.2H149.6V20.2H166.8V38.8H160.2L159.5 35C157.1 38 153.5 39.6 148.6 39.6C138.2 39.6 130.6 32.7 130.6 22.5C130.6 12.2 138.8 5.4 150.5 5.4Z" fill="#6E1322"/>
+            <text x="6" y="47.5" fill="#6E1322" font-size="6.4" font-weight="700" font-family="'Segoe UI',system-ui,sans-serif">Powered by</text>
+            <text x="6" y="55.5" fill="#6E1322" font-size="7.6" font-weight="800" font-family="'Segoe UI',system-ui,sans-serif">Arizona State University<tspan font-size="5" dy="-2">®</tspan></text>
+          </svg>
+          <svg style="width:88px;height:28px;" viewBox="0 0 164 52" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <text x="6" y="24" fill="#6E1322" font-size="23" font-weight="900" font-family="'Segoe UI',system-ui,sans-serif">VE</text>
+            <path d="M42 6H48L56 15L48 24H42L50 15L42 6Z" fill="#FBE5BA"/>
+            <path d="M54 6H60L68 15L60 24H54L62 15L54 6Z" fill="#F7D08A"/>
+            <path d="M66 6H72L80 15L72 24H66L74 15L66 6Z" fill="#F5B856"/>
+            <path d="M78 6H85L94 15L85 24H78L87 15L78 6Z" fill="#F29E23"/>
+            <path d="M91 6H99L108 15L99 24H91L100 15L91 6Z" fill="#EB8205"/>
+            <text x="14" y="45" fill="#EA8906" font-size="21" font-weight="800" font-style="italic" font-family="Georgia,'Times New Roman',serif">más</text>
+            <text x="66" y="46" fill="#6E1322" font-size="24" font-weight="900" font-family="'Segoe UI',system-ui,sans-serif">ALLÁ</text>
+          </svg>
+        </div>
+        <div style="background:#fff;border:1px solid var(--border-soft);padding:10px 12px;border-radius:10px;font-size:12px;line-height:1.5;">
+          <strong>Uso estilo mapa móvil:</strong><br>
+          • Toca cualquier <strong>edificio en 3D</strong> para ver sus áreas y trazar tu ruta en 1 toque.<br>
+          • Arrastra con 1 dedo para mover, haz <strong>doble toque</strong> o <strong>pellizca con 2 dedos</strong> para hacer zoom.<br>
+          • Pulsa <strong>📐</strong> para alternar entre vista a nivel de suelo y vista aérea 3D, o <strong>📡 GPS</strong> para ubicarte en vivo.
+        </div>
+        <div id="legendGrid" class="legend-grid"></div>
       </div>
-      <div id="legendGrid" class="legend-grid"></div>
     </div>
   </div>
 </div>
 <script>
 const CATS = {
-  edificios: { l: 'Edificios y Talleres', full: 'Edificios Académicos y Sedes de Talleres', c: '#7C1D25', t: '#fff', d: 'Sedes principales de talleres, aulas, laboratorios y Rectoría.' },
+  edificios: { l: 'Edificios y Talleres', full: 'Edificios Académicos y Sedes de Talleres', c: '#6E1322', t: '#fff', d: 'Sedes principales de talleres, aulas, laboratorios y Rectoría.' },
   auditorios: { l: 'Auditorios', full: 'Auditorios y Conferencias', c: '#4E545C', t: '#fff', d: 'Auditorios principales para charlas y eventos (28–30).' },
-  servicios: { l: 'Servicios', full: 'Servicios al Visitante', c: '#C2880E', t: '#fff', d: 'Biblioteca, librería, banco, lockers y trámites (31–52).' },
+  servicios: { l: 'Servicios', full: 'Servicios al Visitante', c: '#C98726', t: '#fff', d: 'Biblioteca, librería, banco, lockers y trámites (31–52).' },
   centros: { l: 'Centros', full: 'Centros | Direcciones | Talleres', c: '#163F5E', t: '#fff', d: 'Direcciones académicas y centros especializados (14–27).' },
-  alimentos: { l: 'Alimentos', full: 'Alimentos (Food Point)', c: '#C62828', t: '#fff', d: 'Restaurantes, cafeterías y Food Point (1–13).' },
+  alimentos: { l: 'Alimentos', full: 'Alimentos (Food Point)', c: '#B3262E', t: '#fff', d: 'Restaurantes, cafeterías y Food Point (1–13).' },
   deportes: { l: 'Deportes', full: 'Áreas Deportivas', c: '#5B7D1E', t: '#fff', d: 'Estadios, alberca olímpica, gimnasio y canchas (53–66).' },
   salud: { l: 'Salud', full: 'Servicios de Salud', c: '#138CA3', t: '#fff', d: 'Consultorio médico, laboratorios y UPE (67–69).' },
-  estacionamientos: { l: 'Estacionamientos', full: 'Estacionamientos', c: '#5E1A22', t: '#fff', d: 'Estacionamientos E1–E11 y Puerta Terraza.' },
-  puertas: { l: 'Puertas', full: 'Puertas de Acceso', c: '#162436', t: '#fff', d: 'Accesos Puerta 1 y Puerta 2 sobre Av. Patria.' }
+  estacionamientos: { l: 'Estacionamientos', full: 'Estacionamientos', c: '#540A17', t: '#fff', d: 'Estacionamientos E1–E11 y Puerta Terraza.' },
+  puertas: { l: 'Puertas', full: 'Puertas de Acceso', c: '#1F1B1D', t: '#fff', d: 'Accesos Puerta 1 y Puerta 2 sobre Av. Patria.' }
 };
 const CAT_ORDER = ['edificios','auditorios','servicios','centros','alimentos','deportes','salud','estacionamientos','puertas'];
 const PRESETS = [
@@ -1015,7 +1124,7 @@ function render(now) {
           // Upper architectural frieze band
           drawPoly(
             [[ax, vh * 0.86, az], [bx, vh * 0.86, bz], [bx, vh, bz], [ax, vh, az]],
-            isSel ? '#7C1D25' : shadeHex('#EAE3D5', shade)
+            isSel ? '#6E1322' : shadeHex('#EAE3D5', shade)
           );
           // Glass window ribbon bands
           const bands = vh > 4.2 ? [[0.24, 0.44], [0.55, 0.75]] : [[0.30, 0.62]];
@@ -1043,15 +1152,15 @@ function render(now) {
 
     // Overhanging cornice rim + main roof + recessed UAG Guinda parapet / skylight
     const rimPts = rectCorners(v.cx, v.cz, v.width + 0.45, v.depth + 0.45, rot);
-    drawPoly(rimPts.map(([x,z]) => [x, vh - 0.1, z]), isSel ? '#D49B1A' : '#E5DEC9', 'rgba(22,36,54,0.16)', 0.7);
+    drawPoly(rimPts.map(([x,z]) => [x, vh - 0.1, z]), isSel ? '#C98726' : '#E5DEC9', 'rgba(22,36,54,0.16)', 0.7);
 
     const roofCol = v.hasSkylight ? '#A7D3E8' : (v.roofColor || '#8E2A31');
-    const fillRoof = isSel ? '#C87D0A' : isHov ? shadeHex(roofCol, 1.15) : roofCol;
-    drawPoly(basePts.map(([x,z]) => [x, vh, z]), fillRoof, isSel ? '#E5A823' : 'rgba(255,255,255,0.52)', isSel ? 2.4 : 1.05);
+    const fillRoof = isSel ? '#CC842F' : isHov ? shadeHex(roofCol, 1.15) : roofCol;
+    drawPoly(basePts.map(([x,z]) => [x, vh, z]), fillRoof, isSel ? '#F29100' : 'rgba(255,255,255,0.52)', isSel ? 2.4 : 1.05);
 
     if (isWorkshopBld && v.width > 4 && v.depth > 3.2) {
       const innerPts = rectCorners(v.cx, v.cz, v.width * 0.8, v.depth * 0.78, rot);
-      const innerCol = v.hasSkylight ? '#C9E7F6' : isSel ? '#E5A823' : '#6F1C23';
+      const innerCol = v.hasSkylight ? '#C9E7F6' : isSel ? '#F29100' : '#6E1322';
       drawPoly(innerPts.map(([x,z]) => [x, vh + 0.08, z]), innerCol, 'rgba(255,255,255,0.32)', 0.7);
     }
 
@@ -1073,11 +1182,11 @@ function render(now) {
     if (rPts.length >= 2) {
       ctx.save();
       ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-      ctx.strokeStyle = 'rgba(124,29,37,0.45)'; ctx.lineWidth = 8;
+      ctx.strokeStyle = 'rgba(110,19,34,0.48)'; ctx.lineWidth = 8;
       ctx.beginPath(); ctx.moveTo(rPts[0].sx, rPts[0].sy);
       rPts.slice(1).forEach(p => ctx.lineTo(p.sx, p.sy)); ctx.stroke();
 
-      ctx.strokeStyle = '#F18A00'; ctx.lineWidth = 4.5;
+      ctx.strokeStyle = '#F29100'; ctx.lineWidth = 4.5;
       ctx.beginPath(); ctx.moveTo(rPts[0].sx, rPts[0].sy);
       rPts.slice(1).forEach(p => ctx.lineTo(p.sx, p.sy)); ctx.stroke();
 
@@ -1091,7 +1200,7 @@ function render(now) {
         const bx = state.route.pts[idx + 1][0], bz = state.route.pts[idx + 1][1];
         const mp = project(ax + (bx - ax) * frac, 1.0, az + (bz - az) * frac);
         if (mp) {
-          ctx.fillStyle = '#fff'; ctx.strokeStyle = '#7C1D25'; ctx.lineWidth = 2;
+          ctx.fillStyle = '#fff'; ctx.strokeStyle = '#6E1322'; ctx.lineWidth = 2;
           ctx.beginPath(); ctx.arc(mp.sx, mp.sy, 4.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
         }
       }
@@ -1133,8 +1242,8 @@ function render(now) {
     bldHitboxes.push({ poiId: b.poiId, minX: x1 - 4, maxX: x2 + 4, minY: y1 - 4, maxY: y2 + 4 });
     if (!isSel && isCompact && isFarOverview && overlapsPlaced(x1, y1, x2, y2, 2)) return;
     placedBoxes.push({ x1, y1, x2, y2 });
-    ctx.fillStyle = isSel ? '#7C1D25' : 'rgba(22,36,54,0.92)';
-    ctx.strokeStyle = isSel ? '#E5A823' : '#FAF8F4';
+    ctx.fillStyle = isSel ? '#6E1322' : 'rgba(31,27,29,0.92)';
+    ctx.strokeStyle = isSel ? '#F29100' : '#FAF9F5';
     ctx.lineWidth = isSel ? 2.1 : (isCompact ? 1.4 : 1.7);
     ctx.beginPath();
     ctx.roundRect(x1, y1, bw, bh, bh / 2);
@@ -1184,7 +1293,7 @@ function render(now) {
       if (canDrawBadge) {
         placedBoxes.push({ x1: bx, y1: by, x2: bx + bw, y2: by + bh });
         ctx.fillStyle = col;
-        ctx.strokeStyle = isSel || isDest ? '#E5A823' : '#fff';
+        ctx.strokeStyle = isSel || isDest ? '#F29100' : '#fff';
         ctx.lineWidth = isSel || isDest ? 2.2 : (isCompact ? 1.2 : 1.5);
         ctx.beginPath(); ctx.roundRect(bx, by, bw, bh, bh / 2); ctx.fill(); ctx.stroke();
         ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
@@ -1209,18 +1318,18 @@ function render(now) {
       const rad = 1.5 + pulse * 4.2;
       ringPts.push([ox + Math.cos(th) * rad, 0.2, oz + Math.sin(th) * rad]);
     }
-    drawPoly(ringPts, null, `rgba(212,155,26,${(1 - pulse) * 0.92})`, 2.5);
+    drawPoly(ringPts, null, `rgba(242,145,0,${(1 - pulse) * 0.92})`, 2.5);
     const b0 = project(ox, 0.2, oz);
     const b1 = project(ox, 5.5 + Math.sin(t * 3.5) * 0.4, oz);
     if (b0 && b1) {
-      ctx.strokeStyle = '#D49B1A'; ctx.lineWidth = 3;
+      ctx.strokeStyle = '#C98726'; ctx.lineWidth = 3;
       ctx.beginPath(); ctx.moveTo(b0.sx, b0.sy); ctx.lineTo(b1.sx, b1.sy); ctx.stroke();
-      ctx.fillStyle = '#7C1D25'; ctx.strokeStyle = '#E5A823'; ctx.lineWidth = 2;
+      ctx.fillStyle = '#6E1322'; ctx.strokeStyle = '#F29100'; ctx.lineWidth = 2;
       ctx.beginPath(); ctx.arc(b1.sx, b1.sy, 7, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
       ctx.font = '700 11.5px system-ui, sans-serif';
       const lbl = '📍 Estoy aquí';
       const lw = ctx.measureText(lbl).width + 16;
-      ctx.fillStyle = '#7C1D25';
+      ctx.fillStyle = '#6E1322';
       ctx.beginPath(); ctx.roundRect(b1.sx - lw / 2, b1.sy - 30, lw, 22, 11); ctx.fill(); ctx.stroke();
       ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       ctx.fillText(lbl, b1.sx, b1.sy - 19);
