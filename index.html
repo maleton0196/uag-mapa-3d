@@ -1,0 +1,1424 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Mapa Virtual 3D — Ciudad Universitaria UAG</title>
+  <style>
+    :root {
+      --crimson: #7c1d25;
+      --crimson-dark: #5c131a;
+      --orange: #f18a00;
+      --surface: rgba(255, 255, 255, 0.94);
+      --surface-solid: #ffffff;
+      --muted-bg: #f2f4f7;
+      --border: rgba(22, 34, 48, 0.13);
+      --text: #1c2430;
+      --text-muted: #5a6575;
+      --shadow: 0 10px 28px rgba(15, 26, 40, 0.14);
+      --shadow-sm: 0 3px 10px rgba(15, 26, 40, 0.1);
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
+      font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+      color: var(--text); background: #dfe7ef; user-select: none;
+    }
+    button, input, select { font-family: inherit; }
+    .app { position: relative; width: 100%; height: 100%; overflow: hidden; }
+    canvas#map3d {
+      position: absolute; inset: 0; width: 100%; height: 100%; display: block;
+      cursor: grab; touch-action: none;
+    }
+    canvas#map3d:active { cursor: grabbing; }
+    canvas#map3d.picking { cursor: crosshair; }
+
+    /* Top HUD */
+    .top-hud {
+      position: absolute; top: 12px; left: 12px; right: 12px; z-index: 30;
+      display: flex; flex-direction: column; gap: 8px; pointer-events: none;
+    }
+    .top-row {
+      position: relative; z-index: 36; display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+    }
+    .brand {
+      pointer-events: auto; display: flex; align-items: center; gap: 9px;
+      padding: 7px 12px 7px 9px; background: var(--surface); backdrop-filter: blur(12px);
+      border: 1px solid var(--border); border-radius: 14px; box-shadow: var(--shadow-sm);
+    }
+    .brand-tag {
+      background: var(--crimson); color: #fff; font-weight: 800; font-size: 13px;
+      letter-spacing: 0.05em; padding: 5px 9px; border-radius: 9px;
+    }
+    .brand-txt h1 { margin: 0; font-size: 14px; font-weight: 700; line-height: 1.15; }
+    .brand-txt span { display: block; font-size: 11px; font-weight: 600; color: var(--orange); }
+
+    .search-wrap {
+      pointer-events: auto; position: relative; flex: 1; min-width: 180px; max-width: 340px;
+    }
+    .search-shell {
+      display: flex; align-items: center; gap: 8px; background: var(--surface);
+      backdrop-filter: blur(12px); border: 1px solid var(--border); border-radius: 14px;
+      padding: 8px 12px; box-shadow: var(--shadow-sm);
+    }
+    .search-shell:focus-within { border-color: var(--crimson); }
+    .search-shell input {
+      width: 100%; border: none; outline: none; background: transparent;
+      font-size: 13px; color: var(--text);
+    }
+    .clear-btn {
+      border: none; background: var(--muted-bg); color: var(--text-muted);
+      width: 22px; height: 22px; border-radius: 50%; cursor: pointer; font-size: 13px;
+      display: none; align-items: center; justify-content: center;
+    }
+    .clear-btn.show { display: inline-flex; }
+    .dropdown {
+      position: absolute; top: calc(100% + 5px); left: 0; right: 0; z-index: 60;
+      background: var(--surface-solid); border: 1px solid var(--border); border-radius: 12px;
+      box-shadow: var(--shadow); max-height: 290px; overflow-y: auto; padding: 5px; display: none;
+    }
+    .dropdown.open { display: block; }
+    .drop-item {
+      width: 100%; display: flex; align-items: center; gap: 9px; padding: 7px 9px;
+      border: none; background: transparent; border-radius: 8px; text-align: left; cursor: pointer;
+    }
+    .drop-item:hover { background: var(--muted-bg); }
+    .drop-code {
+      min-width: 28px; height: 24px; padding: 0 6px; border-radius: 7px; font-size: 11px;
+      font-weight: 700; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
+    }
+    .drop-info strong { display: block; font-size: 12.5px; color: var(--text); }
+    .drop-info small { font-size: 11px; color: var(--text-muted); }
+
+    .top-actions {
+      pointer-events: auto; display: flex; align-items: center; gap: 5px; flex-wrap: wrap;
+    }
+    .top-seg {
+      display: inline-flex; background: var(--surface); backdrop-filter: blur(12px);
+      border: 1px solid var(--border); border-radius: 12px; overflow: hidden; box-shadow: var(--shadow-sm);
+    }
+    .top-seg button {
+      border: none; background: transparent; color: var(--text); padding: 7px 9px;
+      font-size: 11.5px; font-weight: 700; cursor: pointer; white-space: nowrap;
+      display: inline-flex; align-items: center; gap: 4px;
+    }
+    .top-seg button + button { border-left: 1px solid var(--border); }
+    .top-seg button.mode-active { background: var(--crimson); color: #fff; }
+    .top-act-btn {
+      border: 1px solid var(--border); background: var(--surface); backdrop-filter: blur(12px);
+      color: var(--text); border-radius: 12px; padding: 7px 9px; font-size: 11.5px;
+      font-weight: 700; cursor: pointer; box-shadow: var(--shadow-sm); white-space: nowrap;
+      display: inline-flex; align-items: center; gap: 4px;
+    }
+    .top-act-btn:hover { background: var(--muted-bg); }
+    .top-act-btn.gps-active { background: #19a0b8; border-color: #19a0b8; color: #fff; }
+
+    .cat-strip {
+      pointer-events: auto; display: flex; align-items: center; gap: 6px;
+      overflow-x: auto; padding-bottom: 3px; scrollbar-width: none;
+    }
+    .cat-strip::-webkit-scrollbar { display: none; }
+    .cat-chip {
+      display: inline-flex; align-items: center; gap: 6px; padding: 5px 11px;
+      border-radius: 999px; border: 1px solid var(--border); background: var(--surface);
+      backdrop-filter: blur(10px); color: var(--text); font-size: 12px; font-weight: 600;
+      white-space: nowrap; cursor: pointer; box-shadow: 0 2px 5px rgba(15,26,40,0.06);
+    }
+    .cat-chip.active { background: var(--crimson); border-color: var(--crimson); color: #fff; }
+    .cat-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+
+    /* Location Panel */
+    .loc-panel {
+      position: absolute; top: 114px; left: 12px; z-index: 25; width: 324px;
+      max-height: calc(100vh - 195px); overflow-y: auto; background: var(--surface);
+      backdrop-filter: blur(14px); border: 1px solid var(--border); border-radius: 16px;
+      box-shadow: var(--shadow); padding: 14px; display: none; flex-direction: column; gap: 9px;
+    }
+    .loc-panel.open { display: flex; }
+    .loc-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .loc-pill { padding: 3px 8px; border-radius: 7px; font-size: 11.5px; font-weight: 700; }
+    .loc-cat { font-size: 11.5px; font-weight: 600; color: var(--text-muted); flex: 1; }
+    .x-btn {
+      border: none; background: var(--muted-bg); color: var(--text-muted);
+      width: 28px; height: 28px; border-radius: 50%; cursor: pointer; font-size: 15px;
+      display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
+    }
+    .loc-title { margin: 0; font-size: 16px; font-weight: 700; line-height: 1.25; }
+    .loc-zone { margin: 0; font-size: 12px; font-weight: 600; color: var(--crimson); }
+    .loc-desc { margin: 0; font-size: 12.5px; line-height: 1.45; color: var(--text-muted); }
+    .loc-actions { display: flex; gap: 7px; flex-wrap: wrap; margin-top: 2px; }
+    .btn-pri {
+      flex: 1; border: none; background: var(--crimson); color: #fff; border-radius: 9px;
+      padding: 8px 11px; font-size: 12px; font-weight: 600; cursor: pointer;
+    }
+    .btn-pri:hover { background: var(--crimson-dark); }
+    .btn-sec {
+      border: 1px solid var(--border); background: #fff; color: var(--text); border-radius: 9px;
+      padding: 8px 10px; font-size: 12px; font-weight: 600; cursor: pointer;
+    }
+    .btn-sec.active { background: #fff5e6; border-color: var(--orange); color: #a65c00; }
+    .nearby-box { border-top: 1px solid var(--border); padding-top: 8px; }
+    .nearby-box h3 {
+      margin: 0 0 6px; font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-muted);
+    }
+    .nearby-item {
+      width: 100%; border: 1px solid rgba(22,34,48,0.08); background: #fff; border-radius: 8px;
+      padding: 6px 9px; margin-bottom: 5px; display: flex; align-items: center; gap: 7px;
+      text-align: left; cursor: pointer; font-size: 12px;
+    }
+    .nearby-item:hover { background: var(--muted-bg); }
+
+    /* Navigation Launcher & Panel */
+    .nav-launcher {
+      position: absolute; bottom: 16px; left: 12px; z-index: 26; max-width: calc(100vw - 80px);
+    }
+    .nav-launcher-btn {
+      max-width: 255px; border: none; background: var(--crimson); color: #fff; border-radius: 999px;
+      padding: 10px 16px; font-size: 12.5px; font-weight: 600; box-shadow: var(--shadow); cursor: pointer;
+      display: inline-flex; align-items: center; gap: 7px;
+    }
+    .nav-launcher-btn span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .nav-panel {
+      position: absolute; top: 114px; right: 74px; z-index: 28; width: 326px;
+      max-height: calc(100vh - 195px); overflow-y: auto; background: var(--surface);
+      backdrop-filter: blur(14px); border: 1px solid var(--border); border-radius: 16px;
+      box-shadow: var(--shadow); padding: 13px 14px; display: none; flex-direction: column; gap: 9px;
+    }
+    .nav-panel.open { display: flex; }
+    .nav-field { display: flex; flex-direction: column; gap: 4px; }
+    .nav-field label { font-size: 11.5px; font-weight: 600; color: var(--text-muted); display: flex; align-items: center; gap: 6px; }
+    .dot-o { width: 8px; height: 8px; border-radius: 50%; background: var(--orange); display: inline-block; }
+    .dot-d { width: 8px; height: 8px; border-radius: 50%; background: #19a0b8; display: inline-block; }
+    .nav-row { display: flex; gap: 6px; align-items: center; }
+    .nav-row select {
+      flex: 1; min-width: 0; border: 1px solid var(--border); background: #fff;
+      border-radius: 9px; padding: 7px 9px; font-size: 12px; color: var(--text);
+    }
+    .pick-btn {
+      border: 1px solid var(--orange); background: #fff7eb; color: #a65c00; border-radius: 9px;
+      padding: 7px 9px; font-size: 11.5px; font-weight: 600; cursor: pointer; white-space: nowrap;
+    }
+    .pick-btn.active { background: var(--orange); color: #fff; }
+    .pick-tip {
+      background: #fff5e6; border: 1px solid rgba(241,138,0,0.45); color: #7c4500;
+      border-radius: 9px; padding: 8px 10px; font-size: 11.5px; display: none;
+    }
+    .pick-tip.open { display: block; }
+    .route-box { border-top: 1px solid var(--border); padding-top: 8px; display: none; flex-direction: column; gap: 7px; }
+    .route-box.open { display: flex; }
+    .route-metrics { display: flex; align-items: center; gap: 7px; font-size: 12.5px; flex-wrap: wrap; }
+    .route-metrics strong { font-size: 15px; color: var(--crimson); }
+    .steps-list { margin: 0; padding-left: 17px; font-size: 12px; line-height: 1.42; color: var(--text-muted); display: flex; flex-direction: column; gap: 4px; }
+
+    /* Presets & Right Controls */
+    .presets-bar {
+      position: absolute; bottom: 16px; left: 50%; transform: translateX(-50%); z-index: 20;
+      display: flex; gap: 4px; padding: 4px; background: var(--surface); backdrop-filter: blur(10px);
+      border: 1px solid var(--border); border-radius: 999px; box-shadow: var(--shadow-sm);
+      max-width: calc(100vw - 340px); overflow-x: auto; scrollbar-width: none;
+    }
+    .presets-bar::-webkit-scrollbar { display: none; }
+    .preset-btn {
+      border: none; background: transparent; color: var(--text); padding: 6px 10px;
+      border-radius: 999px; font-size: 11.5px; font-weight: 600; cursor: pointer; white-space: nowrap;
+    }
+    .preset-btn:hover { background: var(--crimson); color: #fff; }
+    @media (max-width: 1380px) and (min-width: 781px) {
+      .presets-bar { left: auto; right: 72px; transform: none; max-width: calc(100vw - 342px); }
+      .preset-btn { padding: 6px 7px; font-size: 10.5px; }
+    }
+    .right-hud {
+      position: absolute; bottom: 16px; right: 12px; z-index: 25;
+      display: flex; flex-direction: column; align-items: center; gap: 8px;
+    }
+    .hud-btn {
+      width: 42px; height: 42px; border-radius: 50%; border: 1px solid var(--border);
+      background: var(--surface); backdrop-filter: blur(10px); color: var(--text);
+      font-size: 16px; font-weight: 700; cursor: pointer; box-shadow: var(--shadow-sm);
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+    }
+    .hud-btn.active { background: var(--crimson); border-color: var(--crimson); color: #fff; }
+    .hud-btn.gps-active { background: #19a0b8; border-color: #19a0b8; color: #fff; }
+    .compass-btn { width: 48px; height: 48px; }
+    .compass-lbl { font-size: 6.8px; font-weight: 800; color: var(--crimson); letter-spacing: 0.02em; }
+    .hud-stack {
+      display: flex; flex-direction: column; background: var(--surface); border: 1px solid var(--border);
+      border-radius: 20px; overflow: hidden; box-shadow: var(--shadow-sm);
+    }
+    .hud-stack button {
+      width: 40px; height: 35px; border: none; background: transparent; cursor: pointer;
+      font-size: 16px; font-weight: 700; color: var(--text);
+    }
+    .hud-stack button.mode-active { background: var(--crimson); color: #fff; }
+    .hud-stack button + button { border-top: 1px solid var(--border); }
+    .gps-btn {
+      border: 1px solid #19a0b8; background: #eefaff; color: #0e6f82; border-radius: 9px;
+      padding: 7px 9px; font-size: 11.5px; font-weight: 600; cursor: pointer; white-space: nowrap;
+    }
+    .gps-btn.active { background: #19a0b8; color: #fff; }
+    .gps-banner {
+      background: #eefaff; border: 1px solid rgba(25,160,184,0.4); color: #0b5d6d;
+      border-radius: 9px; padding: 8px 10px; font-size: 11.5px; line-height: 1.4; display: none;
+    }
+    .gps-banner.open { display: block; }
+
+    /* Legend Modal */
+    .modal-bg {
+      position: fixed; inset: 0; z-index: 60; background: rgba(15,23,35,0.45);
+      backdrop-filter: blur(4px); display: none; align-items: center; justify-content: center; padding: 14px;
+    }
+    .modal-bg.open { display: flex; }
+    .modal-card {
+      width: 100%; max-width: 620px; max-height: 84vh; overflow-y: auto; background: #fff;
+      border-radius: 18px; box-shadow: var(--shadow); padding: 18px; display: flex; flex-direction: column; gap: 12px;
+    }
+    .legend-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 8px; }
+    .legend-item { display: flex; align-items: flex-start; gap: 9px; padding: 8px; border: 1px solid var(--border); border-radius: 10px; font-size: 12px; }
+    .swatch { width: 13px; height: 13px; border-radius: 4px; margin-top: 2px; flex-shrink: 0; }
+
+    @media (max-width: 780px) {
+      .presets-bar, .top-actions { display: none; }
+      .loc-panel { top: auto; bottom: 66px; left: 10px; right: 64px; width: auto; max-height: 43vh; }
+      .nav-panel { top: auto; bottom: 12px; left: 10px; right: 64px; width: auto; max-height: 46vh; }
+      .nav-launcher { bottom: 12px; left: 10px; max-width: calc(100vw - 74px); }
+    }
+  </style>
+</head>
+<body>
+<div class="app">
+  <canvas id="map3d"></canvas>
+
+  <header class="top-hud">
+    <div class="top-row">
+      <div class="brand">
+        <span class="brand-tag">UAG</span>
+        <div class="brand-txt">
+          <h1>Ciudad Universitaria</h1>
+          <span>Mapa Virtual 3D · Norte Real (20.694° N, 103.419° O)</span>
+        </div>
+      </div>
+      <div class="search-wrap">
+        <div class="search-shell">
+          <span aria-hidden="true" style="color:#6c7888;font-size:14px;">🔍</span>
+          <input id="searchInput" type="text" placeholder="Buscar edificio (A–N), Psicología, Prepa, comida o número (1–69)..." autocomplete="off" />
+          <button id="clearSearch" class="clear-btn" type="button" aria-label="Limpiar búsqueda">✕</button>
+        </div>
+        <div id="searchDropdown" class="dropdown" role="listbox"></div>
+      </div>
+      <div class="top-actions" aria-label="Controles rápidos de vista y GPS">
+        <div class="top-seg" role="group" aria-label="Modo de arrastre">
+          <button id="topBtnPan" class="mode-active" type="button" title="Arrastrar para mover el mapa sin girarlo">🖐 Mover</button>
+          <button id="topBtnRot" type="button" title="Rotar e inclinar vista 3D (giro libre 360°)">🔄 Girar 3D</button>
+        </div>
+        <div class="top-seg" role="group" aria-label="Orientación del mapa">
+          <button class="ori-btn mode-active" data-deg="0" type="button" title="Norte arriba (Google Maps · Av. Patria al Este)">Norte 0°</button>
+          <button class="ori-btn" data-deg="90" type="button" title="Girar 90° (Este arriba)">90°</button>
+          <button class="ori-btn" data-deg="180" type="button" title="Girar 180° (Sur arriba)">180°</button>
+          <button class="ori-btn" data-deg="gates" type="button" title="Vista desde Av. Patria hacia el campus">Av. Patria</button>
+        </div>
+        <button id="topBtnGps" class="top-act-btn" type="button" title="Detectar tu ubicación real con GPS">📡 GPS</button>
+      </div>
+    </div>
+    <nav id="catStrip" class="cat-strip" aria-label="Categorías del mapa"></nav>
+  </header>
+
+  <aside id="locPanel" class="loc-panel" aria-label="Detalle del lugar">
+    <div class="loc-head">
+      <span id="locPill" class="loc-pill"></span>
+      <span id="locCat" class="loc-cat"></span>
+      <button id="closeLoc" class="x-btn" type="button" aria-label="Cerrar">✕</button>
+    </div>
+    <h2 id="locTitle" class="loc-title"></h2>
+    <p id="locZone" class="loc-zone"></p>
+    <p id="locDesc" class="loc-desc"></p>
+    <div class="loc-actions">
+      <button id="btnNavHere" class="btn-pri" type="button">🧭 Cómo llegar aquí</button>
+      <button id="btnSetHere" class="btn-sec" type="button">📍 Estoy aquí</button>
+      <button id="btnFocusHere" class="btn-sec" type="button" title="Enfocar en 3D">🎯</button>
+    </div>
+    <div id="nearbyBox" class="nearby-box"></div>
+  </aside>
+
+  <div id="navLauncher" class="nav-launcher">
+    <button id="btnOpenNav" class="nav-launcher-btn" type="button">
+      <span>🧭</span>
+      <span id="navLauncherTxt">¿Dónde estoy? / Trazar ruta</span>
+    </button>
+  </div>
+
+  <section id="navPanel" class="nav-panel" aria-label="Ubicación y ruta peatonal">
+    <div class="loc-head">
+      <strong style="font-size:14px;color:var(--crimson);">🚶 Ubicación y Ruta Peatonal</strong>
+      <button id="btnMinNav" class="x-btn" type="button" title="Minimizar">✕</button>
+    </div>
+    <div class="nav-field">
+      <label for="selOrigin"><span class="dot-o"></span> Estoy aquí</label>
+      <div class="nav-row">
+        <select id="selOrigin"></select>
+        <button id="btnGpsNav" class="gps-btn" type="button" title="Usar ubicación GPS real">📡 GPS</button>
+        <button id="btnPickMap" class="pick-btn" type="button">📍 Marcar</button>
+      </div>
+    </div>
+    <div id="gpsBanner" class="gps-banner"></div>
+    <div class="nav-field">
+      <label for="selDest"><span class="dot-d"></span> Destino</label>
+      <div class="nav-row">
+        <select id="selDest"></select>
+        <button id="btnSwap" class="btn-sec" type="button" title="Invertir">⇅</button>
+      </div>
+    </div>
+    <div id="pickTip" class="pick-tip">Haz clic o toca cualquier punto del campus 3D para fijar tu ubicación <strong>"Estoy aquí"</strong>.</div>
+    <div id="routeBox" class="route-box">
+      <div class="route-metrics">
+        <strong id="rTime"></strong><span>a pie</span><span>·</span><strong id="rDist"></strong>
+        <button id="btnFrameRoute" class="btn-sec" type="button" style="margin-left:auto;padding:4px 8px;font-size:11px;">Encuadrar</button>
+        <button id="btnClearRoute" class="btn-sec" type="button" style="padding:4px 8px;font-size:11px;color:#b71c1c;">Limpiar</button>
+      </div>
+      <ol id="rSteps" class="steps-list"></ol>
+    </div>
+  </section>
+
+  <div class="presets-bar" id="presetsBar"></div>
+
+  <div class="right-hud">
+    <div class="hud-stack" role="group" aria-label="Modo de arrastre">
+      <button id="btnModePan" class="mode-active" type="button" title="Mover mapa sin girarlo">🖐</button>
+      <button id="btnModeRot" type="button" title="Girar e inclinar vista 3D">🔄</button>
+    </div>
+    <button id="btnGpsHud" class="hud-btn" type="button" title="Detectar ubicación real por GPS">📡</button>
+    <button id="btnCompass" class="hud-btn compass-btn" type="button" title="Enderezar vista del mapa">
+      <span id="compassArrow" style="font-size:15px;line-height:1;">🧭</span>
+      <span class="compass-lbl">ENDEREZAR</span>
+    </button>
+    <div class="hud-stack">
+      <button id="btnZoomIn" type="button" title="Acercar">+</button>
+      <button id="btnZoomOut" type="button" title="Alejar">−</button>
+      <button id="btnReset" type="button" title="Vista General">↺</button>
+    </div>
+    <button id="btnTogglePins" class="hud-btn" type="button" title="Mostrar/ocultar todas las etiquetas 1–69">👁</button>
+    <button id="btnHelp" class="hud-btn" type="button" title="Leyenda y ayuda">?</button>
+  </div>
+
+  <div id="legendModal" class="modal-bg" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div class="loc-head">
+        <div>
+          <h2 style="margin:0;font-size:17px;">Leyenda y Guía Rápida</h2>
+          <p style="margin:2px 0 0;font-size:12px;color:var(--text-muted);">Mapa 3D basado en el plano oficial de Ciudad Universitaria UAG</p>
+        </div>
+        <button id="btnCloseHelp" class="x-btn" type="button">✕</button>
+      </div>
+      <div style="background:var(--muted-bg);padding:10px 12px;border-radius:10px;font-size:12px;line-height:1.45;">
+        <strong>Controles 3D:</strong> Por defecto arrastra para <em>mover</em> el mapa (🖐) sin voltearlo; cambia a <em>Girar 3D</em> (🔄) o usa clic derecho para rotar · Pulsa <strong>📡 GPS</strong> para ubicarte en tiempo real dentro de Ciudad Universitaria · Usa <strong>Norte Real (180°)</strong> o 🧭 para alinear la orientación.
+      </div>
+      <div id="legendGrid" class="legend-grid"></div>
+    </div>
+  </div>
+</div>
+<script>
+const CATS = {
+  edificios: { l: 'Edificios', full: 'Edificios Académicos y Rectoría', c: '#6E7072', t: '#fff', d: 'Aulas, laboratorios y gobierno universitario.' },
+  alimentos: { l: 'Alimentos', full: 'Alimentos (Food Point)', c: '#C62828', t: '#fff', d: 'Restaurantes, cafeterías y Food Point (1–13).' },
+  servicios: { l: 'Servicios', full: 'Servicios', c: '#F18A00', t: '#fff', d: 'Biblioteca, librería, banco, lockers y trámites (31–52).' },
+  centros: { l: 'Centros', full: 'Centros | Direcciones | Oficinas', c: '#163F5E', t: '#fff', d: 'Direcciones académicas y centros (14–27).' },
+  auditorios: { l: 'Auditorios', full: 'Auditorios', c: '#54585A', t: '#fff', d: 'Auditorios principales para eventos (28–30).' },
+  deportes: { l: 'Deportes', full: 'Áreas Deportivas', c: '#6D8D24', t: '#fff', d: 'Estadios, alberca olímpica, gimnasio y canchas (53–66).' },
+  salud: { l: 'Salud', full: 'Servicios de Salud', c: '#19A0B8', t: '#fff', d: 'Consultorio médico, laboratorios y UPE (67–69).' },
+  estacionamientos: { l: 'Estacionamientos', full: 'Estacionamientos', c: '#5E1A22', t: '#fff', d: 'Estacionamientos E1–E11 y Puerta Terraza.' },
+  puertas: { l: 'Puertas', full: 'Puertas de Acceso', c: '#2B2D33', t: '#fff', d: 'Accesos Puerta 1 y Puerta 2 sobre Av. Patria.' }
+};
+const CAT_ORDER = ['edificios','alimentos','servicios','centros','auditorios','deportes','salud','estacionamientos','puertas'];
+const PRESETS = [
+  { id:'overview', label:'Norte 0° (Mapa)', tx:0, tz:-6, yaw:0.0, pitch:0.36, dist:235, ori:'0' },
+  { id:'ground', label:'A ras de suelo', tx:0, tz:-14, yaw:0.0, pitch:0.20, dist:142, ori:'0' },
+  { id:'gates', label:'Av. Patria (Este)', tx:4, tz:-6, yaw:-1.3661, pitch:0.34, dist:235, ori:'gates' },
+  { id:'west-academic', label:'Zona Poniente (Psic./Prepa)', tx:-62, tz:-26, yaw:0.0, pitch:0.30, dist:108, ori:'0' },
+  { id:'rectoria-bib', label:'Rectoría y Biblioteca', tx:0, tz:-36, yaw:0.0, pitch:0.32, dist:92, ori:'0' },
+  { id:'food', label:'Food Point', tx:-14, tz:-28, yaw:0.0, pitch:0.28, dist:76, ori:'0' },
+  { id:'sports-north', label:'Zona Deportiva Norte', tx:52, tz:28, yaw:0.0, pitch:0.32, dist:122, ori:'0' },
+  { id:'stadium', label:'Estadio 3 de Marzo', tx:74, tz:-34, yaw:0.0, pitch:0.30, dist:105, ori:'0' }
+];
+const DATA = {"pois":[{"id":"gate-1","c":"P1","n":"Puerta 1 (Acceso Sur / Av. Patria)","cat":"puertas","pos":[68.51,-82.24],"z":"Borde Este · Av. Patria Sur","d":"Acceso sur en el borde Este sobre Av. Patria hacia canchas y E1.","kw":["acceso","entrada","norte","patria","puerta 1"]},{"id":"gate-2","c":"P2","n":"Puerta 2 (Acceso Norte / Av. Patria)","cat":"puertas","pos":[39.14,59.23],"z":"Borde Este · Av. Patria Norte","d":"Acceso norte en el borde Este sobre Av. Patria junto a E8 y zona deportiva norte.","kw":["acceso","entrada","sur","patria","puerta 2"]},{"id":"bld-rectoria","c":"Rectoría","n":"Rectoría","cat":"edificios","pos":[10.48,-27.8],"br":"Rectoría","z":"Explanada Central (20.694° N, 103.419° O)","d":"Sede de Rectoría y oficinas principales de gobierno universitario.","kw":["rectoria","administracion","auditorio garibay","rectoría"]},{"id":"bld-A","c":"A","n":"Edificio A","cat":"edificios","pos":[9.58,-1.09],"br":"Edificio A","z":"Zona Académica Sur","d":"Edificio académico A frente a la explanada central y E6.","kw":["edificio a","aulas","edificio a"]},{"id":"bld-B","c":"B","n":"Edificio B","cat":"edificios","pos":[3.56,-11.37],"br":"Edificio B","z":"Zona Académica Central","d":"Edificio académico B junto a Rectoría, Auditorio Neuberger y CII.","kw":["edificio b","aulas","idiomas","edificio b"]},{"id":"bld-C","c":"C","n":"Edificio C","cat":"edificios","pos":[-9.14,1.16],"br":"Edificio C","z":"Zona Académica Sur","d":"Edificio académico C paralelo al estacionamiento E6.","kw":["edificio c","aulas","edificio c"]},{"id":"bld-D","c":"D","n":"Edificio D","cat":"edificios","pos":[-33.39,-4.01],"br":"Edificio D","z":"Zona Académica Centro-Oeste","d":"Edificio D sede de Food Point Sur, UPE y Centro de Simulación.","kw":["edificio d","salud","simulacion","edificio d"]},{"id":"bld-E","c":"E","n":"Edificio E","cat":"edificios","pos":[-36.36,-22.5],"br":"Edificio E","z":"Zona Académica Poniente","d":"Edificio E junto al Auditorio Antonio Leaño Reyes y Food Point.","kw":["edificio e","aulas","auditorio","edificio e"]},{"id":"bld-F","c":"F","n":"Edificio F","cat":"edificios","pos":[-65.09,-15.87],"br":"Edificio F","z":"Zona Académica Poniente (Oeste)","d":"Edificio F frente al estacionamiento E5 y Laboratorios Médicos.","kw":["edificio f","laboratorios","edificio f"]},{"id":"bld-G","c":"G","n":"Edificio G","cat":"edificios","pos":[-76.09,-28.05],"br":"Edificio G","z":"Zona Académica Poniente (Oeste)","d":"Edificio G con patio central, Mr. Pencil, Ideal-Lab y CTI.","kw":["edificio g","patio","cti","edificio g"]},{"id":"bld-H","c":"H","n":"Edificio H","cat":"edificios","pos":[-71.4,-43.25],"br":"Edificio H","z":"Zona Académica Suroeste","d":"Edificio H sede de Arte y Cultura junto a E2 y E3.","kw":["edificio h","arte","cultura","edificio h"]},{"id":"bld-I","c":"I","n":"Edificio I","cat":"edificios","pos":[-41.83,-44.98],"br":"Edificio I","z":"Zona Académica Suroeste","d":"Edificio I de tres naves entre Biblioteca y Edificio H.","kw":["edificio i","aulas","edificio i"]},{"id":"bld-J","c":"J","n":"Edificio J","cat":"edificios","pos":[-60.47,8.61],"br":"Edificio J","z":"Zona Académica Oeste","d":"Edificio J en el costado sureste junto a Incubadora de Negocios y E10.","kw":["edificio j","incubadora","negocios","edificio j"]},{"id":"bld-N","c":"N","n":"Edificio N","cat":"edificios","pos":[-92.36,-23.48],"br":"Edificio N","z":"Extremo Poniente (Oeste)","d":"Edificio N en el extremo oriental junto al Edificio G.","kw":["edificio n","aulas","edificio n"]},{"id":"poi-1","c":"1","n":"Pan Comido","cat":"alimentos","pos":[-5.61,-31],"br":"Food Point Central","z":"Food Point Central","d":"Panadería, sándwiches y snacks en la zona central de Food Point.","kw":["pan","cafe","desayuno","comida","food point","pan comido","1"]},{"id":"poi-2","c":"2","n":"El Tango","cat":"alimentos","pos":[-5.35,-34.89],"br":"Food Point Central","z":"Food Point Central","d":"Cortes, empanadas y comida rápida en Food Point Central.","kw":["tango","empanadas","comida","food point","el tango","2"]},{"id":"poi-3","c":"3","n":"Arroshito","cat":"alimentos","pos":[-5.35,-38.9],"br":"Food Point Central","z":"Food Point Central","d":"Comida oriental y bowls de arroz en Food Point Central.","kw":["arroz","sushi","oriental","comida","food point","arroshito","3"]},{"id":"poi-4","c":"4","n":"Fries Avenue","cat":"alimentos","pos":[-9.93,-38.49],"br":"Food Point Central","z":"Food Point Central","d":"Papas preparadas y snacks en Food Point Central.","kw":["papas","fries","hamburguesa","comida","food point","fries avenue","4"]},{"id":"poi-5","c":"5","n":"Flor de Córdoba","cat":"alimentos","pos":[-9.93,-34.5],"br":"Food Point Central","z":"Food Point Central","d":"Barra de café de especialidad y bebidas en Food Point Central.","kw":["cafe","cafeteria","bebidas","postre","flor de córdoba","5"]},{"id":"poi-6","c":"6","n":"Tofo Pizza","cat":"alimentos","pos":[-9.93,-30.75],"br":"Food Point Central","z":"Food Point Central","d":"Pizzas artesanales en la zona central de Food Point.","kw":["pizza","italiana","comida","food point","tofo pizza","6"]},{"id":"poi-7","c":"7","n":"Fresca la Wita","cat":"alimentos","pos":[-14.38,-32.79],"br":"Food Point Central","z":"Food Point Central","d":"Ensaladas, bowls frescos y bebidas en Food Point Central.","kw":["ensalada","saludable","fruta","comida","fresca la wita","7"]},{"id":"poi-8","c":"8","n":"El Rol Alapane","cat":"alimentos","pos":[-14.38,-36.89],"br":"Food Point Central","z":"Food Point Central","d":"Roles, pan dulce y snacks en Food Point Central.","kw":["rol","pan","postre","food point","el rol alapane","8"]},{"id":"poi-9","c":"9","n":"Snack Delicias","cat":"alimentos","pos":[-28.56,-16.04],"br":"Food Point Edificio D","z":"Food Point Edificio D","d":"Snacks y botanas en el corredor del Edificio D.","kw":["snack","dulces","botana","comida","snack delicias","9"]},{"id":"poi-10","c":"10","n":"Dulce Estación","cat":"alimentos","pos":[-27.85,-11.71],"br":"Food Point Edificio D","z":"Food Point Edificio D","d":"Postres, crepas y bebidas dulces junto al Edificio D.","kw":["dulce","postre","crepas","nieve","dulce estación","10"]},{"id":"poi-11","c":"11","n":"Limón y Chía","cat":"alimentos","pos":[-28.18,-7.65],"br":"Food Point Edificio D","z":"Food Point Edificio D","d":"Aguas frescas, jugos y opciones ligeras en corredor D.","kw":["agua","jugo","saludable","bebida","limón y chía","11"]},{"id":"poi-12","c":"12","n":"Carreta de Mar","cat":"alimentos","pos":[-28.18,-3.28],"br":"Food Point Edificio D","z":"Food Point Edificio D","d":"Mariscos, ceviches y tostadas junto al Edificio D.","kw":["mariscos","ceviche","tostadas","comida","carreta de mar","12"]},{"id":"poi-13","c":"13","n":"Tacos Jorgillo","cat":"alimentos","pos":[-51.25,-28.63],"br":"Zona Edificio E","z":"Zona Edificio E","d":"Tacos tradicionales en el costado este del Edificio E.","kw":["tacos","mexicana","comida","tacos jorgillo","13"]},{"id":"poi-14","c":"14","n":"Dirección de Internacionalización","cat":"centros","pos":[20.93,-22.03],"br":"Rectoría","z":"Rectoría","d":"Movilidad estudiantil, intercambios y programas internacionales.","kw":["internacional","intercambio","movilidad","dirección de internacionalización","14"]},{"id":"poi-15","c":"15","n":"Oficina UAG Alumni","cat":"centros","pos":[16.25,-21.54],"br":"Rectoría","z":"Rectoría","d":"Vinculación y comunidad de egresados de la UAG.","kw":["egresados","alumni","exalumnos","oficina uag alumni","15"]},{"id":"poi-16","c":"16","n":"Centro de Profesores y Egresados","cat":"centros","pos":[0.92,-23.06],"br":"Zona Rectoría / Edificio B","z":"Zona Rectoría / Edificio B","d":"Atención y espacios para docentes y egresados.","kw":["profesores","docentes","egresados","centro de profesores y egresados","16"]},{"id":"poi-17","c":"17","n":"Oficina de Enlace UAG – ASU","cat":"centros","pos":[-7.34,-19.57],"br":"Edificio B","z":"Edificio B","d":"Alianza académica UAG con Arizona State University.","kw":["asu","arizona","enlace","internacional","oficina de enlace uag – asu","17"]},{"id":"poi-18","c":"18","n":"Centro de Competitividad Estudiantil","cat":"centros","pos":[-11.45,-20.9],"br":"Edificio B","z":"Edificio B","d":"Desarrollo profesional, prácticas y bolsa de trabajo.","kw":["competitividad","empleo","practicas","profesional","centro de competitividad estudiantil","18"]},{"id":"poi-19","c":"19","n":"CTIC","cat":"centros","pos":[-52.2,-59.88],"br":"Zona Noreste (junto a E2)","z":"Zona Noreste (junto a E2)","d":"Centro de Tecnologías de la Información y Comunicación.","kw":["ctic","sistemas","soporte","tecnologia","computo","ctic","19"]},{"id":"poi-20","c":"20","n":"CIDI","cat":"centros","pos":[-53.69,-70.13],"br":"Zona Noreste (límite norte)","z":"Zona Noreste (límite norte)","d":"Centro de Investigación, Desarrollo e Innovación.","kw":["cidi","investigacion","innovacion","cidi","20"]},{"id":"poi-21","c":"21","n":"Arte y Cultura","cat":"centros","pos":[-67.14,-48.31],"br":"Edificio H","z":"Edificio H","d":"Talleres artísticos, música, teatro y actividades culturales.","kw":["arte","cultura","musica","teatro","talleres","arte y cultura","21"]},{"id":"poi-22","c":"22","n":"CITSIA","cat":"centros","pos":[-95.92,-42.64],"br":"Extremo Noreste","z":"Extremo Noreste","d":"Centro de Innovación Tecnológica en Salud e Ingeniería Aplicada.","kw":["citsia","ingenieria","tecnologia","innovacion","citsia","22"]},{"id":"poi-23","c":"23","n":"CTI","cat":"centros","pos":[-75.48,-22.03],"br":"Edificio G (Sur)","z":"Edificio G (Sur)","d":"Centro de Tecnología e Innovación en el Edificio G.","kw":["cti","tecnologia","cti","23"]},{"id":"poi-24","c":"24","n":"Centro de Producción Audiovisual","cat":"centros","pos":[-96.76,-30.29],"br":"Extremo Este (junto a N)","z":"Extremo Este (junto a N)","d":"Estudios de televisión, radio, fotografía y producción multimedia.","kw":["audiovisual","video","radio","tv","comunicacion","centro de producción audiovisual","24"]},{"id":"poi-25","c":"25","n":"Incubadora de Negocios","cat":"centros","pos":[-52.28,12.09],"br":"Edificio J (Sureste)","z":"Edificio J (Sureste)","d":"Apoyo a emprendedores, proyectos y creación de empresas.","kw":["incubadora","emprendimiento","negocios","incubadora de negocios","25"]},{"id":"poi-26","c":"26","n":"Centro de Simulación","cat":"centros","pos":[-47.37,-3.6],"br":"Edificio D (Este)","z":"Edificio D (Este)","d":"Simulación clínica y prácticas médicas especializadas.","kw":["simulacion","medicina","clinica","salud","centro de simulación","26"]},{"id":"poi-27","c":"27","n":"Centro Internacional de Idiomas","cat":"centros","pos":[-4.73,-10.56],"br":"Edificio B (Sur)","z":"Edificio B (Sur)","d":"Cursos y certificaciones de inglés y otros idiomas.","kw":["idiomas","ingles","lenguas","centro internacional de idiomas","27"]},{"id":"poi-28","c":"28","n":"Auditorio Dr. Luis Garibay Gutiérrez","cat":"auditorios","pos":[18.74,-26.92],"br":"Rectoría","z":"Rectoría","d":"Auditorio principal junto al edificio de Rectoría.","kw":["auditorio","garibay","rectoria","conferencias","auditorio dr. luis garibay gutiérrez","28"]},{"id":"poi-29","c":"29","n":"Auditorio Hermann Neuberger","cat":"auditorios","pos":[-0.46,-8.63],"br":"Edificio B","z":"Edificio B","d":"Auditorio ubicado al sur del Edificio B.","kw":["auditorio","neuberger","conferencias","auditorio hermann neuberger","29"]},{"id":"poi-30","c":"30","n":"Auditorio Lic. Antonio Leaño Reyes","cat":"auditorios","pos":[-41.34,-28.63],"br":"Edificio E","z":"Edificio E","d":"Auditorio en la zona norte del Edificio E.","kw":["auditorio","leano","conferencias","auditorio lic. antonio leaño reyes","30"]},{"id":"poi-31","c":"31","n":"Amazon Locker","cat":"servicios","pos":[-12.08,-41.67],"br":"Edificio Biblioteca / UAG Solutions","z":"Edificio Biblioteca / UAG Solutions","d":"Casilleros de entrega y recolección de paquetes Amazon.","kw":["amazon","locker","paquetes","envios","amazon locker","31"]},{"id":"poi-32","c":"32","n":"Tintolocker (tintorería y lavandería)","cat":"servicios","pos":[-5.66,-42.5],"br":"Edificio Biblioteca / UAG Solutions","z":"Edificio Biblioteca / UAG Solutions","d":"Servicio automatizado de tintorería y lavandería.","kw":["tintoreria","lavanderia","ropa","locker","tintolocker (tintorería y lavandería)","32"]},{"id":"poi-33","c":"33","n":"Thinking Room","cat":"servicios","pos":[-16.51,-41.67],"br":"Edificio Biblioteca / UAG Solutions","z":"Edificio Biblioteca / UAG Solutions","d":"Espacio colaborativo de estudio y trabajo en equipo.","kw":["thinking","estudio","salas","coworking","thinking room","33"]},{"id":"poi-34","c":"34","n":"Biblioteca Central","cat":"servicios","pos":[-14.4,-47.89],"br":"Edificio Biblioteca (34–35)","z":"Al Sur de Rectoría (34–35)","d":"Biblioteca Central al Sur de Rectoría con acervo bibliográfico y salas de lectura.","kw":["biblioteca","biblioteca central","libros","estudio","computadoras","34"]},{"id":"poi-35","c":"35","n":"UAG Solutions","cat":"servicios","pos":[-9.49,-52.17],"br":"Edificio Biblioteca / UAG Solutions","z":"Biblioteca Central (Sur de Rectoría)","d":"Ventanilla integral de atención, trámites y servicios estudiantiles.","kw":["uag solutions","tramites","inscripciones","caja","atencion","uag solutions","35"]},{"id":"poi-36","c":"36","n":"Recursos Humanos","cat":"servicios","pos":[-16.66,-68.73],"br":"Zona Norte (junto a Biblioteca)","z":"Zona Norte (junto a Biblioteca)","d":"Oficina de Recursos Humanos en el perímetro norte.","kw":["rrhh","recursos humanos","personal","recursos humanos","36"]},{"id":"poi-37","c":"37","n":"Activos Fijos","cat":"servicios","pos":[-5.68,-68.05],"br":"Zona Norte","z":"Zona Norte","d":"Control patrimonial y activos fijos en el perímetro norte.","kw":["activos","inventario","activos fijos","37"]},{"id":"poi-38","c":"38","n":"Protección Civil","cat":"servicios","pos":[-0.69,-67.24],"br":"Zona Norte","z":"Zona Norte","d":"Unidad de Protección Civil y seguridad del campus.","kw":["proteccion civil","seguridad","emergencias","protección civil","38"]},{"id":"poi-39","c":"39","n":"Jardín Botánico","cat":"servicios","pos":[45.25,-86.53],"br":"Acceso Norte / Perímetro Puerta 1","z":"Acceso Norte / Perímetro Puerta 1","d":"Área ecológica y colección botánica en el límite norte.","kw":["jardin","botanico","plantas","naturaleza","jardín botánico","39"]},{"id":"poi-40","c":"40","n":"Dirección de Asistencia Social","cat":"servicios","pos":[81.83,-89.03],"br":"Extremo Noroeste (Av. Patria)","z":"Extremo Noroeste (Av. Patria)","d":"Oficina de Asistencia Social junto a Puerta 1.","kw":["asistencia social","becas","apoyo","dirección de asistencia social","40"]},{"id":"poi-41","c":"41","n":"JUZE (renta de cargadores portátiles)","cat":"servicios","pos":[-23.66,-32.44],"br":"Corredor Biblioteca – Edificio E","z":"Corredor Biblioteca – Edificio E","d":"Estación de renta de baterías portátiles para celular.","kw":["juze","cargador","bateria","celular","juze (renta de cargadores portátiles)","41"]},{"id":"poi-42","c":"42","n":"UAG Editorial","cat":"servicios","pos":[-16.9,-29.37],"br":"Explanada Central / Food Point","z":"Explanada Central / Food Point","d":"Editorial universitaria y publicaciones UAG.","kw":["editorial","libros","publicaciones","uag editorial","42"]},{"id":"poi-43","c":"43","n":"Librerías Gonvill","cat":"servicios","pos":[-17.26,-24.59],"br":"Explanada Central","z":"Explanada Central","d":"Librería y papelería especializada en textos universitarios.","kw":["gonvill","libreria","libros","librerías gonvill","43"]},{"id":"poi-44","c":"44","n":"UAG Store","cat":"servicios","pos":[-18.25,-18.14],"br":"Explanada Central (junto a Edificio E/B)","z":"Explanada Central (junto a Edificio E/B)","d":"Tienda oficial de artículos y vestimenta UAG.","kw":["store","tienda","ropa","souvenirs","uag","uag store","44"]},{"id":"poi-45","c":"45","n":"Banco Santander","cat":"servicios","pos":[-13.52,-17.19],"br":"Edificio B / Explanada","z":"Edificio B / Explanada","d":"Sucursal y cajeros automáticos Santander en el campus.","kw":["banco","santander","cajero","atm","banco santander","45"]},{"id":"poi-46","c":"46","n":"Foto Estudio","cat":"servicios","pos":[-16.56,-14.02],"br":"Edificio B / Explanada Sur","z":"Edificio B / Explanada Sur","d":"Servicios de fotografía académica, credenciales y retratos.","kw":["foto","estudio","credencial","fotografia","foto estudio","46"]},{"id":"poi-48","c":"48","n":"Mr. Pencil (papelería)","cat":"servicios","pos":[-69.64,-32.81],"br":"Edificio G","z":"Edificio G","d":"Papelería y artículos de dibujo/oficina en Edificio G.","kw":["papeleria","mr pencil","utiles","impresiones","mr. pencil (papelería)","48"]},{"id":"poi-49","c":"49","n":"Midoku (centro de copiado)","cat":"servicios","pos":[-21.07,-21.46],"br":"Edificio E / Explanada","z":"Edificio E / Explanada","d":"Centro de copiado, impresión y engargolado.","kw":["copias","impresion","midoku","ploteo","midoku (centro de copiado)","49"]},{"id":"poi-50","c":"50","n":"Vivero UAG","cat":"servicios","pos":[58.09,79.3],"br":"Zona Sur (fuera de Puerta 2)","z":"Zona Sur (fuera de Puerta 2)","d":"Vivero universitario al sur de Av. Patria / Puerta 2.","kw":["vivero","plantas","vivero uag","50"]},{"id":"poi-51","c":"51","n":"Almacén General","cat":"servicios","pos":[66.54,83.79],"br":"Zona Sur (fuera de Puerta 2)","z":"Zona Sur (fuera de Puerta 2)","d":"Almacén general de suministros al sur del campus.","kw":["almacen","bodega","almacén general","51"]},{"id":"poi-52","c":"52","n":"Planta Física","cat":"servicios","pos":[64.55,87.32],"br":"Zona Sur (fuera de Puerta 2)","z":"Zona Sur (fuera de Puerta 2)","d":"Oficinas y talleres de mantenimiento y planta física.","kw":["planta fisica","mantenimiento","planta física","52"]},{"id":"poi-47-central","c":"47","n":"Ideal-Lab (Zona Central)","cat":"servicios","pos":[-8.93,-25.72],"br":"Explanada Food Point","z":"Zona Central","d":"Punto Ideal-Lab de impresión y diseño en la zona central.","kw":["ideal-lab","impresion","diseño","47"]},{"id":"poi-47-g","c":"47","n":"Ideal-Lab (Edificio G)","cat":"servicios","pos":[-69.55,-27.84],"br":"Edificio G","z":"Zona Académica Este","d":"Módulo Ideal-Lab dentro del Edificio G.","kw":["ideal-lab","impresion","diseño","edificio g","47"]},{"id":"poi-53","c":"53","n":"Estadio 3 de Marzo / Coliseo GNP Seguros","cat":"deportes","pos":[80.99,-35.43],"br":"Zona Deportiva Oeste","z":"Borde Este · Av. Patria","d":"Estadio 3 de Marzo (Coliseo GNP Seguros) en el borde Este sobre Av. Patria.","kw":["estadio 3 de marzo","3 de marzo","coliseo","estadio","atletismo","pista","gnp","av patria","53"]},{"id":"poi-54","c":"54","n":"Canchas de Futbol (2, 3, 4, 5, 6, 7)","cat":"deportes","pos":[54.96,-32.44],"br":"Zona Deportiva Norte","z":"Zona Deportiva Norte","d":"Complejo de 6 canchas reglamentarias de futbol.","kw":["futbol","soccer","canchas","canchas de futbol (2, 3, 4, 5, 6, 7)","54"]},{"id":"poi-55","c":"55","n":"Cancha de Frontón","cat":"deportes","pos":[51.65,0.46],"br":"Zona Deportiva Central","z":"Zona Deportiva Central","d":"Cancha de frontón junto a las canchas de tenis y crossfit.","kw":["fronton","raqueta","cancha de frontón","55"]},{"id":"poi-56","c":"56","n":"Canchas de Tenis","cat":"deportes","pos":[30.14,7.94],"br":"Zona Deportiva Central","z":"Zona Deportiva Central","d":"Complejo de 6 canchas de tenis frente a E6 y E7.","kw":["tenis","raqueta","canchas","canchas de tenis","56"]},{"id":"poi-57","c":"57","n":"Museo Teco","cat":"deportes","pos":[69.38,-16.11],"br":"Zona Deportiva Oeste","z":"Zona Deportiva Oeste","d":"Museo Teco ubicado en el costado sur del Coliseo GNP.","kw":["museo","teco","historia","tecos","museo teco","57"]},{"id":"poi-58","c":"58","n":"Crossfit","cat":"deportes","pos":[52.75,-4.86],"br":"Zona Deportiva Central","z":"Zona Deportiva Central","d":"Área de entrenamiento funcional y crossfit.","kw":["crossfit","ejercicio","entrenamiento","crossfit","58"]},{"id":"poi-59","c":"59","n":"Cancha de Basquetbol","cat":"deportes","pos":[76.08,-6.05],"br":"Zona Deportiva Oeste","z":"Zona Deportiva Oeste","d":"Canchas al aire libre de basquetbol junto al estadio.","kw":["basquetbol","basketball","cancha","cancha de basquetbol","59"]},{"id":"poi-60","c":"60","n":"Futbol Rápido","cat":"deportes","pos":[58.34,13.56],"br":"Zona Deportiva Suroeste","z":"Zona Deportiva Suroeste","d":"Canchas de futbol rápido y multideportivas.","kw":["futbol rapido","cancha","futbol rápido","60"]},{"id":"poi-61","c":"61","n":"Cancha de Voleibol de Playa","cat":"deportes","pos":[48.19,17.62],"br":"Zona Deportiva Suroeste","z":"Zona Deportiva Suroeste","d":"Cancha de arena para voleibol de playa.","kw":["voleibol","playa","arena","cancha de voleibol de playa","61"]},{"id":"poi-62","c":"62","n":"Estadio de Futbol Americano 23 de Octubre","cat":"deportes","pos":[77.03,45.1],"br":"Zona Deportiva Norte","z":"Zona Deportiva Norte","d":"Estadio 23 de Octubre de futbol americano en la zona deportiva norte sobre Av. Patria.","kw":["futbol americano","estadio","23 de octubre","tecos","estadio de futbol americano 23 de octubre","62"]},{"id":"poi-63","c":"63","n":"Cancha de Softbol","cat":"deportes","pos":[70.56,68.39],"br":"Zona Deportiva Norte","z":"Zona Deportiva Norte","d":"Campo de softbol al norte del Estadio 23 de Octubre.","kw":["softbol","beisbol","diamante","cancha de softbol","63"]},{"id":"poi-64","c":"64","n":"Alberca Olímpica","cat":"deportes","pos":[50.15,37.36],"br":"Zona Deportiva Norte","z":"Zona Deportiva Norte","d":"Alberca olímpica y fosa deportiva junto al Gimnasio.","kw":["alberca","natacion","olimpica","piscina","alberca olímpica","64"]},{"id":"poi-65","c":"65","n":"FEJ y DAE","cat":"deportes","pos":[38.15,30.46],"br":"Zona Deportiva Norte","z":"Zona Deportiva Norte","d":"Oficinas de Formación Estudiantil y Deportes (FEJ y DAE).","kw":["fej","dae","deportes","estudiantil","fej y dae","65"]},{"id":"poi-66","c":"66","n":"Gimnasio Universitario","cat":"deportes","pos":[38.06,41.08],"br":"Zona Deportiva Norte","z":"Zona Deportiva Norte","d":"Gimnasio cubierto universitario junto a E7 y E8.","kw":["gimnasio","gym","pesas","basquetbol","gimnasio universitario","66"]},{"id":"soccer-2","c":"C2","n":"Cancha de Futbol 2","cat":"deportes","pos":[54.78,-48.22],"br":"Canchas de Futbol (54)","z":"Zona Deportiva Norte","d":"Cancha de futbol número 2 del complejo deportivo.","kw":["futbol","cancha 2","soccer","54"]},{"id":"soccer-3","c":"C3","n":"Cancha de Futbol 3","cat":"deportes","pos":[54.17,-19.09],"br":"Canchas de Futbol (54)","z":"Zona Deportiva Norte","d":"Cancha de futbol número 3 del complejo deportivo.","kw":["futbol","cancha 3","soccer","54"]},{"id":"soccer-4","c":"C4","n":"Cancha de Futbol 4","cat":"deportes","pos":[35.3,-50.67],"br":"Canchas de Futbol (54)","z":"Zona Deportiva Norte","d":"Cancha de futbol número 4 del complejo deportivo.","kw":["futbol","cancha 4","soccer","54"]},{"id":"soccer-5","c":"C5","n":"Cancha de Futbol 5","cat":"deportes","pos":[34.81,-18.26],"br":"Canchas de Futbol (54)","z":"Zona Deportiva Norte","d":"Cancha de futbol número 5 del complejo deportivo.","kw":["futbol","cancha 5","soccer","54"]},{"id":"soccer-6","c":"C6","n":"Cancha de Futbol 6","cat":"deportes","pos":[81.29,-71.35],"br":"Canchas de Futbol (54)","z":"Zona Deportiva Norte","d":"Cancha de futbol número 6 del complejo deportivo.","kw":["futbol","cancha 6","soccer","54"]},{"id":"soccer-7","c":"C7","n":"Cancha de Futbol 7","cat":"deportes","pos":[55.7,-69.74],"br":"Canchas de Futbol (54)","z":"Zona Deportiva Norte","d":"Cancha de futbol número 7 del complejo deportivo.","kw":["futbol","cancha 7","soccer","54"]},{"id":"poi-67","c":"67","n":"Consultorio Médico","cat":"salud","pos":[-10.77,-68.33],"br":"Zona Norte (junto a Biblioteca)","z":"Zona Norte (junto a Biblioteca)","d":"Atención médica primaria y urgencias menores en el campus.","kw":["medico","doctor","consultorio","enfermeria","salud","consultorio médico","67"]},{"id":"poi-68","c":"68","n":"Laboratorios Médicos","cat":"salud","pos":[-56.54,-13.01],"br":"Zona Este (entre Edificio F y E5)","z":"Zona Este (entre Edificio F y E5)","d":"Laboratorios de análisis clínicos y pruebas médicas.","kw":["laboratorios","analisis","sangre","medicos","salud","laboratorios médicos","68"]},{"id":"poi-69","c":"69","n":"UPE (Unidad de Pacientes en Estudios)","cat":"salud","pos":[-38.21,-4.5],"br":"Edificio D (Este)","z":"Edificio D (Este)","d":"Unidad de Pacientes en Estudios junto al Edificio D.","kw":["upe","pacientes","estudios","salud","clinica","upe (unidad de pacientes en estudios)","69"]},{"id":"park-E1","c":"E1","n":"Estacionamiento 1","cat":"estacionamientos","pos":[12.5,-51.14],"br":"E1","z":"Zona Sur (al sur de Rectoría y Biblioteca)","d":"Estacionamiento 1 — Zona Noroeste (junto a Puerta 1 y Rectoría).","kw":["estacionamiento","parking","coche","auto","e1","estacionamiento 1"]},{"id":"park-E2","c":"E2","n":"Estacionamiento 2","cat":"estacionamientos","pos":[-41.63,-57.37],"br":"E2","z":"Zona Suroeste (junto a Edificio I)","d":"Estacionamiento 2 — Zona Norte (junto a CTIC y Edificio I).","kw":["estacionamiento","parking","coche","auto","e2","estacionamiento 2"]},{"id":"park-E3","c":"E3","n":"Estacionamiento 3","cat":"estacionamientos","pos":[-69.7,-58.53],"br":"E3","z":"Zona Suroeste (junto a Edificio H)","d":"Estacionamiento 3 — Zona Noreste (junto a Edificio H y CITSIA).","kw":["estacionamiento","parking","coche","auto","e3","estacionamiento 3"]},{"id":"park-E4","c":"E4","n":"Estacionamiento 4","cat":"estacionamientos","pos":[-86.27,-7.86],"br":"E4","z":"Zona Poniente (junto a Preparatoria y Edificio G)","d":"Estacionamiento 4 — Zona Este (junto a Edificio F y G).","kw":["estacionamiento","parking","coche","auto","e4","estacionamiento 4"]},{"id":"park-E5","c":"E5","n":"Estacionamiento 5","cat":"estacionamientos","pos":[-63.35,-5.36],"br":"E5","z":"Zona Poniente (frente a Edificio F)","d":"Estacionamiento 5 — Zona Sureste (frente a Edificio F).","kw":["estacionamiento","parking","coche","auto","e5","estacionamiento 5"]},{"id":"park-E6","c":"E6","n":"Estacionamiento 6","cat":"estacionamientos","pos":[-3.62,16.06],"br":"E6","z":"Zona Norte-Centro (frente a Edificio C y Tenis)","d":"Estacionamiento 6 — Zona Sur Central (frente a Edificio C y Tenis).","kw":["estacionamiento","parking","coche","auto","e6","estacionamiento 6"]},{"id":"park-E7","c":"E7","n":"Estacionamiento 7","cat":"estacionamientos","pos":[29.71,27.71],"br":"E7","z":"Zona Norte (junto a Gimnasio Universitario y Tenis)","d":"Estacionamiento 7 — Zona Sur (junto a Gimnasio Universitario y Tenis).","kw":["estacionamiento","parking","coche","auto","e7","estacionamiento 7"]},{"id":"park-E8","c":"E8","n":"Estacionamiento 8","cat":"estacionamientos","pos":[48.92,60.98],"br":"E8","z":"Zona Noreste (junto a Puerta 2)","d":"Estacionamiento 8 — Zona Suroeste (junto a Puerta 2).","kw":["estacionamiento","parking","coche","auto","e8","estacionamiento 8"]},{"id":"park-E9","c":"E9","n":"Estacionamiento 9","cat":"estacionamientos","pos":[-97.73,-5.82],"br":"E9","z":"Extremo Oeste","d":"Estacionamiento 9 — Zona Exterior Este.","kw":["estacionamiento","parking","coche","auto","e9","estacionamiento 9"]},{"id":"park-E10","c":"E10","n":"Estacionamiento 10","cat":"estacionamientos","pos":[-45.6,13.62],"br":"E10","z":"Zona Oeste (junto a Edificio J)","d":"Estacionamiento 10 — Zona Sureste (junto a Edificio J).","kw":["estacionamiento","parking","coche","auto","e10","estacionamiento 10"]},{"id":"park-E11","c":"E11","n":"Estacionamiento Puerta Terraza","cat":"estacionamientos","pos":[86.99,21.12],"br":"E11","z":"Borde Este · Av. Patria","d":"Estacionamiento Puerta Terraza — Zona Oeste (Av. Patria junto a Futbol Rápido).","kw":["estacionamiento","parking","coche","auto","e11","estacionamiento puerta terraza"]},{"id":"bld-psicologia","c":"Psic.","n":"Facultad de Psicología","cat":"edificios","pos":[-57.5,-30.5],"br":"Facultad de Psicología","z":"Zona Académica Poniente (Oeste / Suroeste)","d":"Facultad de Psicología ubicada en la zona académica poniente entre Edificio E, G y H.","kw":["psicologia","facultad de psicologia","psicología","poniente","oeste","suroeste"]},{"id":"bld-prepa","c":"Prepa","n":"Preparatoria UAG","cat":"edificios","pos":[-75.5,-17.5],"br":"Preparatoria UAG","z":"Zona Académica Poniente (Oeste / Suroeste)","d":"Preparatoria UAG ubicada en la zona académica poniente junto al Edificio G, F y E4.","kw":["preparatoria","prepa","bachillerato","poniente","oeste","suroeste"]}],"buildings":[{"id":"rectoria","poiId":"bld-rectoria","code":"Rectoría","name":"Rectoría","labelPosition":[10.5,6.2,-28.5],"volumes":[{"cx":10.5,"cz":-31.8,"width":13,"depth":3.6,"height":4.6,"roofColor":"#9B4D4B","wallColor":"#F2EFEA"},{"cx":10.5,"cz":-25.2,"width":13,"depth":3.6,"height":4.6,"roofColor":"#9B4D4B","wallColor":"#F2EFEA"},{"cx":15.2,"cz":-28.5,"width":3.6,"depth":9.6,"height":4.6,"roofColor":"#9B4D4B","wallColor":"#F2EFEA"},{"cx":5.8,"cz":-28.5,"width":3.6,"depth":9.6,"height":4.6,"roofColor":"#9B4D4B","wallColor":"#F2EFEA"},{"cx":10.5,"cz":-28.5,"width":5.6,"depth":4,"height":3.8,"roofColor":"#E8EEF2","wallColor":"#E4E7EB","hasSkylight":true},{"cx":2.2,"cz":-31.2,"width":4.2,"depth":4.4,"height":3.2,"roofColor":"#7D3B39","wallColor":"#F2EFEA"}]},{"id":"biblioteca","poiId":"poi-34","code":"Biblioteca","name":"Biblioteca y UAG Solutions","labelPosition":[-10.5,6.4,-47.5],"volumes":[{"cx":-6.4,"cz":-48,"width":4,"depth":12.2,"height":4.6,"roofColor":"#9B4D4B","wallColor":"#F2EFEA"},{"cx":-14.6,"cz":-48,"width":4,"depth":12.2,"height":4.6,"roofColor":"#9B4D4B","wallColor":"#F2EFEA"},{"cx":-10.5,"cz":-52.4,"width":12,"depth":3.6,"height":4.8,"roofColor":"#7D3B39","wallColor":"#F2EFEA"},{"cx":-10.5,"cz":-47.2,"width":4.5,"depth":7.4,"height":1,"roofColor":"#C9CDD1","wallColor":"#E4E7EB"}]},{"id":"bld-A","poiId":"bld-A","code":"A","name":"Edificio A","labelPosition":[9,5.2,-1.8],"volumes":[{"cx":9,"cz":-1.8,"width":18.2,"depth":3.4,"height":3.6,"roofColor":"#9B4D4B","wallColor":"#F2EFEA"}]},{"id":"bld-B","poiId":"bld-B","code":"B","name":"Edificio B","labelPosition":[3.5,5.6,-12.5],"volumes":[{"cx":3.5,"cz":-13.8,"width":7.2,"depth":8.2,"height":4,"roofColor":"#9B4D4B","wallColor":"#F2EFEA"},{"cx":-9.8,"cz":-17.4,"width":13.6,"depth":3.8,"height":3.8,"roofColor":"#9B4D4B","wallColor":"#F2EFEA"},{"cx":-12.8,"cz":-13.2,"width":9.8,"depth":4.2,"height":3.8,"roofColor":"#7D3B39","wallColor":"#F2EFEA"},{"cx":-4.2,"cz":-10.2,"width":8.6,"depth":3.4,"height":3.6,"roofColor":"#9B4D4B","wallColor":"#F2EFEA"}]},{"id":"bld-C","poiId":"bld-C","code":"C","name":"Edificio C","labelPosition":[-18.5,5.2,2],"volumes":[{"cx":-18.5,"cz":2,"width":20.2,"depth":3.6,"height":3.6,"roofColor":"#9B4D4B","wallColor":"#F2EFEA"}]},{"id":"bld-D","poiId":"bld-D","code":"D","name":"Edificio D","labelPosition":[-26,5.5,-4],"volumes":[{"cx":-25.5,"cz":-4,"width":14.8,"depth":4.2,"height":3.8,"roofColor":"#9B4D4B","wallColor":"#F2EFEA"},{"cx":-40.5,"cz":-6.4,"width":13.8,"depth":3.8,"height":3.8,"roofColor":"#7D3B39","wallColor":"#F2EFEA"}]},{"id":"bld-E","poiId":"bld-E","code":"E","name":"Edificio E","labelPosition":[-37,5.8,-22.5],"volumes":[{"cx":-37.8,"cz":-22.6,"width":22.8,"depth":3.8,"height":4,"roofColor":"#9B4D4B","wallColor":"#F2EFEA"},{"cx":-33.2,"cz":-26.8,"width":12.2,"depth":3.4,"height":4,"roofColor":"#7D3B39","wallColor":"#F2EFEA"},{"cx":-44.8,"cz":-29.2,"width":10.6,"depth":4.2,"height":4.2,"roofColor":"#9B4D4B","wallColor":"#F2EFEA"}]},{"id":"bld-F","poiId":"bld-F","code":"F","name":"Edificio F","labelPosition":[-61.5,5.2,-16.8],"volumes":[{"cx":-58,"cz":-16.8,"width":6.2,"depth":3.4,"height":3.6,"roofColor":"#9B4D4B","wallColor":"#F2EFEA"},{"cx":-65.5,"cz":-16.8,"width":6.2,"depth":3.4,"height":3.6,"roofColor":"#9B4D4B","wallColor":"#F2EFEA"}]},{"id":"bld-G","poiId":"bld-G","code":"G","name":"Edificio G","labelPosition":[-74.5,6.8,-28.5],"volumes":[{"cx":-74.5,"cz":-34.2,"width":20.6,"depth":4.4,"height":4.8,"roofColor":"#9B4D4B","wallColor":"#F2EFEA"},{"cx":-74.5,"cz":-22.8,"width":20.6,"depth":4.4,"height":4.8,"roofColor":"#9B4D4B","wallColor":"#F2EFEA"},{"cx":-66.5,"cz":-28.5,"width":4.8,"depth":15.2,"height":4.8,"roofColor":"#7D3B39","wallColor":"#F2EFEA"},{"cx":-82.5,"cz":-28.5,"width":4.8,"depth":15.2,"height":4.8,"roofColor":"#7D3B39","wallColor":"#F2EFEA"},{"cx":-74.5,"cz":-28.5,"width":11.2,"depth":7.2,"height":1.4,"roofColor":"#DFE3E8","wallColor":"#E4E7EB","hasSkylight":true}]},{"id":"bld-N","poiId":"bld-N","code":"N","name":"Edificio N","labelPosition":[-91.5,6,-27.5],"volumes":[{"cx":-91.5,"cz":-27.5,"width":9.2,"depth":16,"height":4.4,"roofColor":"#D8DCE0","wallColor":"#E4E7EB"},{"cx":-91.5,"cz":-36.5,"width":8.6,"depth":2,"height":3.2,"roofColor":"#9B4D4B","wallColor":"#F2EFEA"}]},{"id":"bld-H","poiId":"bld-H","code":"H","name":"Edificio H","labelPosition":[-69,6.6,-44],"volumes":[{"cx":-61.5,"cz":-44.5,"width":10.6,"depth":11,"height":4.4,"roofColor":"#9B4D4B","wallColor":"#F2EFEA"},{"cx":-70.5,"cz":-48.6,"width":13,"depth":4.8,"height":4.6,"roofColor":"#7D3B39","wallColor":"#F2EFEA"},{"cx":-74.5,"cz":-43.5,"width":11.8,"depth":8.2,"height":4.8,"roofColor":"#9B4D4B","wallColor":"#F2EFEA"},{"cx":-63,"cz":-49.5,"width":6.4,"depth":4,"height":2.8,"roofColor":"#D8DCE0","wallColor":"#E4E7EB"}]},{"id":"bld-I","poiId":"bld-I","code":"I","name":"Edificio I","labelPosition":[-41.5,5.2,-46.5],"volumes":[{"cx":-33.6,"cz":-46.5,"width":7.4,"depth":3.6,"height":3.6,"roofColor":"#9B4D4B","wallColor":"#F2EFEA"},{"cx":-41.5,"cz":-46.5,"width":7.4,"depth":3.6,"height":3.6,"roofColor":"#9B4D4B","wallColor":"#F2EFEA"},{"cx":-49.4,"cz":-46.5,"width":7.4,"depth":3.6,"height":3.6,"roofColor":"#9B4D4B","wallColor":"#F2EFEA"}]},{"id":"bld-J","poiId":"bld-J","code":"J","name":"Edificio J","labelPosition":[-60.2,5.2,5],"volumes":[{"cx":-56.8,"cz":6.2,"width":6.8,"depth":4,"height":3.6,"roofColor":"#9B4D4B","wallColor":"#F2EFEA","rotationY":-0.31},{"cx":-63.8,"cz":3.8,"width":6.8,"depth":4,"height":3.6,"roofColor":"#7D3B39","wallColor":"#F2EFEA","rotationY":-0.31}]},{"id":"annex-ctic","poiId":"poi-19","code":"19","name":"CTIC","labelPosition":[-51.8,5.2,-58.5],"volumes":[{"cx":-51.8,"cz":-58.5,"width":5.2,"depth":7.8,"height":3.6,"roofColor":"#9B4D4B","wallColor":"#F2EFEA"}]},{"id":"annex-cidi","poiId":"poi-20","code":"20","name":"CIDI","labelPosition":[-54,4.8,-67.5],"volumes":[{"cx":-54,"cz":-67.5,"width":4.4,"depth":3.8,"height":3,"roofColor":"#D8DCE0","wallColor":"#E4E7EB"}]},{"id":"annex-citsia","poiId":"poi-22","code":"22","name":"CITSIA / Producción Audiovisual","labelPosition":[-94,6.4,-46.5],"volumes":[{"cx":-94,"cz":-46.5,"width":9.2,"depth":13.4,"height":4.6,"roofColor":"#9B4D4B","wallColor":"#F2EFEA"},{"cx":-99,"cz":-45.5,"width":3.2,"depth":12.6,"height":3.6,"roofColor":"#D8DCE0","wallColor":"#E4E7EB"},{"cx":-86.2,"cz":-47,"width":3.2,"depth":14.8,"height":3.4,"roofColor":"#D8DCE0","wallColor":"#E4E7EB"}]},{"id":"annex-gimnasio","poiId":"poi-66","code":"66","name":"Gimnasio Universitario y FEJ/DAE","labelPosition":[39.5,6.8,39.5],"volumes":[{"cx":39.5,"cz":39.5,"width":13.5,"depth":9.5,"height":5.2,"roofColor":"#D8DCE0","wallColor":"#E4E7EB"},{"cx":38,"cz":29.5,"width":11,"depth":7.2,"height":3.4,"roofColor":"#9B4D4B","wallColor":"#F2EFEA"},{"cx":30.5,"cz":35,"width":4.5,"depth":12.2,"height":3.8,"roofColor":"#6E7072","wallColor":"#E4E7EB"}]},{"id":"annex-museo-teco","poiId":"poi-57","code":"57","name":"Museo Teco","labelPosition":[68.5,4.5,-15.5],"volumes":[{"cx":68.5,"cz":-15.5,"width":4,"depth":5,"height":3,"roofColor":"#9B4D4B","wallColor":"#F2EFEA"}]},{"id":"annex-puerta-1","poiId":"gate-1","code":"P1","name":"Puerta 1","labelPosition":[69,4.2,-82],"volumes":[{"cx":69.5,"cz":-82.5,"width":5.2,"depth":2.4,"height":2.6,"roofColor":"#7C1D25","wallColor":"#F2EFEA","rotationY":0.22}]},{"id":"annex-puerta-2","poiId":"gate-2","code":"P2","name":"Puerta 2","labelPosition":[39.5,4.2,57.5],"volumes":[{"cx":39.5,"cz":57.5,"width":5.2,"depth":2.4,"height":2.6,"roofColor":"#7C1D25","wallColor":"#F2EFEA","rotationY":-0.45}]},{"id":"bld-psicologia","poiId":"bld-psicologia","code":"Psic.","name":"Facultad de Psicología","labelPosition":[-57.5,5.6,-30.5],"volumes":[{"cx":-57.5,"cz":-30.5,"width":7.4,"depth":7.4,"height":4.0,"roofColor":"#9B4D4B","wallColor":"#F2EFEA"}]},{"id":"bld-prepa","poiId":"bld-prepa","code":"Prepa","name":"Preparatoria UAG","labelPosition":[-75.5,5.4,-17.5],"volumes":[{"cx":-75.5,"cz":-17.5,"width":9.2,"depth":4.8,"height":3.8,"roofColor":"#7D3B39","wallColor":"#F2EFEA"}]}],"sports":[{"id":"sp-coliseo","poiId":"poi-53","kind":"track","label":"Coliseo GNP Seguros","cx":81,"cz":-35,"width":29,"depth":44},{"id":"sp-futbol-6","poiId":"soccer-6","kind":"soccer","label":"Cancha 6","cx":81.5,"cz":-70.5,"width":23,"depth":13.5},{"id":"sp-futbol-7","poiId":"soccer-7","kind":"soccer","label":"Cancha 7","cx":56,"cz":-66,"width":16,"depth":11},{"id":"sp-futbol-2","poiId":"soccer-2","kind":"soccer","label":"Cancha 2","cx":54.5,"cz":-46.5,"width":16.5,"depth":22},{"id":"sp-futbol-4","poiId":"soccer-4","kind":"soccer","label":"Cancha 4","cx":35,"cz":-48.5,"width":16.5,"depth":22},{"id":"sp-futbol-3","poiId":"soccer-3","kind":"soccer","label":"Cancha 3","cx":54.5,"cz":-18.5,"width":16.5,"depth":22},{"id":"sp-futbol-5","poiId":"soccer-5","kind":"soccer","label":"Cancha 5","cx":35,"cz":-17.5,"width":15.5,"depth":20.5},{"id":"sp-basquet-1","poiId":"poi-59","kind":"basketball","label":"Basquetbol","cx":75.5,"cz":-6.5,"width":5.2,"depth":8.5},{"id":"sp-basquet-2","poiId":"poi-59","kind":"basketball","label":"Basquetbol","cx":69.5,"cz":-7.2,"width":5.2,"depth":8.5},{"id":"sp-crossfit","poiId":"poi-58","kind":"crossfit","label":"Crossfit","cx":53,"cz":-4.5,"width":6.5,"depth":6.5},{"id":"sp-fronton","poiId":"poi-55","kind":"fronton","label":"Frontón","cx":51,"cz":2.5,"width":6.5,"depth":5.5},{"id":"sp-tenis","poiId":"poi-56","kind":"tennis","label":"Tenis","cx":37,"cz":8.5,"width":22,"depth":17},{"id":"sp-futbol-rapido","poiId":"poi-60","kind":"basketball","label":"Futbol Rápido","cx":59.5,"cz":15,"width":11.5,"depth":14.5},{"id":"sp-beisbol","poiId":"poi-60","kind":"baseball","label":"Campo de Béisbol","cx":71.5,"cz":10.5,"width":18,"depth":18,"rotationY":0.75},{"id":"sp-voleibol","poiId":"poi-61","kind":"volleyball","label":"Voleibol Playa","cx":49,"cz":17.5,"width":9,"depth":6},{"id":"sp-alberca","poiId":"poi-64","kind":"pool","label":"Alberca Olímpica","cx":52.5,"cz":29.5,"width":10.5,"depth":13.5},{"id":"sp-americano","poiId":"poi-62","kind":"american_football","label":"Estadio 23 de Octubre","cx":76.5,"cz":43,"width":17,"depth":27.5,"rotationY":-0.22},{"id":"sp-softbol","poiId":"poi-63","kind":"baseball","label":"Softbol","cx":70.5,"cz":66,"width":19,"depth":19,"rotationY":-0.28}],"parking":[{"id":"pa-E1","poiId":"park-E1","code":"E1","cx":13,"cz":-50.5,"width":24,"depth":22},{"id":"pa-E2","poiId":"park-E2","code":"E2","cx":-41,"cz":-57.5,"width":13,"depth":9.5},{"id":"pa-E3","poiId":"park-E3","code":"E3","cx":-69.5,"cz":-59.5,"width":22,"depth":13},{"id":"pa-E4","poiId":"park-E4","code":"E4","cx":-85,"cz":-8.5,"width":14,"depth":9,"rotationY":-0.24},{"id":"pa-E5","poiId":"park-E5","code":"E5","cx":-63,"cz":-5.5,"width":18,"depth":10.5},{"id":"pa-E6","poiId":"park-E6","code":"E6","cx":-3.5,"cz":16.5,"width":39,"depth":14.5},{"id":"pa-E7","poiId":"park-E7","code":"E7","cx":28,"cz":26.5,"width":9,"depth":10},{"id":"pa-E8","poiId":"park-E8","code":"E8","cx":48.5,"cz":57.5,"width":13,"depth":11.5,"rotationY":-0.65},{"id":"pa-E9","poiId":"park-E9","code":"E9","cx":-97.5,"cz":-5.5,"width":7.5,"depth":5.5},{"id":"pa-E10","poiId":"park-E10","code":"E10","cx":-46.5,"cz":11,"width":10,"depth":6,"rotationY":-0.31},{"id":"pa-E11","poiId":"park-E11","code":"E11","cx":86.5,"cz":19.5,"width":6.5,"depth":6.5}],"trees":[[-5.57,-62.26,1.29],[-10.53,-62.26,0.85],[-2.27,-60.61,1.29],[-17.13,-60.61,1.07],[-20.43,-60.61,0.96],[-23.73,-60.61,0.85],[-31.99,-60.61,0.85],[-7.22,-58.96,1.29],[-10.53,-58.96,1.18],[-89.77,-58.96,1.29],[-94.73,-58.96,0.85],[-0.62,-57.31,0.85],[-94.73,-55.66,1.18],[-22.08,-50.71,1.07],[-25.38,-50.71,0.96],[-22.08,-47.41,0.85],[-25.38,-47.41,1.29],[-20.43,-44.11,0.96],[-23.73,-44.11,0.85],[-27.04,-44.11,1.29],[-28.69,-39.17,1.18],[37.35,-34.22,0.85],[29.1,-34.22,0.85],[58.82,-32.57,1.18],[39.01,-29.27,0.85],[35.7,-29.27,1.29],[32.4,-29.27,1.18],[27.45,-29.27,1.29],[-53.45,-25.97,0.85],[-53.45,-22.68,1.18],[12.59,-21.03,1.07],[-51.8,-19.38,1.29],[17.54,-17.73,1.29],[-48.5,-17.73,1.29],[-73.26,-17.73,1.29],[-81.52,-17.73,1.29],[-86.47,-17.73,0.85],[12.59,-16.08,1.29],[9.29,-14.43,1.07],[-13.83,-6.18,0.85],[-40.24,-2.89,0.85],[-45.2,-2.89,0.96],[-30.34,0.41,0.96],[-45.2,0.41,1.29],[19.19,2.06,0.85],[-40.24,3.71,0.96],[15.89,5.36,1.07],[12.59,5.36,0.96],[9.29,5.36,0.85],[5.98,5.36,1.29],[1.03,5.36,0.85],[-2.27,5.36,1.29],[-8.87,5.36,1.07],[-13.83,5.36,1.18],[-17.13,5.36,1.07],[-20.43,5.36,0.96],[-23.73,5.36,0.85],[-27.04,5.36,1.29],[-33.64,5.36,1.07],[-30.34,8.66,0.96]],"nodes":[{"id":"n-p1","x":69,"z":-81,"landmark":"Puerta 1"},{"id":"n-p1-in","x":64,"z":-76,"landmark":"Acceso Puerta 1"},{"id":"n-p1-ext","x":79,"z":-85,"landmark":"Av. Patria Norte"},{"id":"n-nr-1","x":45,"z":-72},{"id":"n-nr-2","x":24,"z":-67,"landmark":"Extremo Norte E1"},{"id":"n-nr-3","x":0,"z":-64,"landmark":"Zona Protección Civil y Activos Fijos"},{"id":"n-nr-4","x":-16,"z":-63,"landmark":"Zona Norte Biblioteca"},{"id":"n-nr-5","x":-40,"z":-62,"landmark":"Acceso E2"},{"id":"n-nr-6","x":-54,"z":-64,"landmark":"Zona CTIC y CIDI"},{"id":"n-nr-7","x":-70,"z":-65,"landmark":"Acceso E3"},{"id":"n-nr-8","x":-86,"z":-58,"landmark":"Esquina Noreste"},{"id":"n-east-1","x":-86,"z":-46,"landmark":"CITSIA / Edificio H"},{"id":"n-east-2","x":-86,"z":-34,"landmark":"Costado Este Edificio G"},{"id":"n-east-3","x":-86,"z":-20,"landmark":"Entre Edificio G y N"},{"id":"n-east-4","x":-95,"z":-20,"landmark":"Costado Edificio N"},{"id":"n-east-5","x":-96,"z":-7,"landmark":"Zona E9"},{"id":"n-e4","x":-84,"z":-8.5,"landmark":"Estacionamiento E4"},{"id":"n-e1-c","x":13,"z":-50.5,"landmark":"Estacionamiento E1"},{"id":"n-e1-w","x":24,"z":-50.5},{"id":"n-e1-s","x":21,"z":-37,"landmark":"Andador E1 – Rectoría"},{"id":"n-e2-c","x":-41,"z":-56,"landmark":"Estacionamiento E2"},{"id":"n-e3-c","x":-69.5,"z":-58,"landmark":"Estacionamiento E3"},{"id":"n-rect-n","x":10.5,"z":-36,"landmark":"Frente norte de Rectoría"},{"id":"n-rect-w","x":20.5,"z":-28,"landmark":"Costado oeste Rectoría / Auditorio Garibay"},{"id":"n-rect-s","x":18.5,"z":-21.5,"landmark":"Acceso sur Rectoría"},{"id":"n-rect-e","x":2,"z":-26,"landmark":"Explanada Rectoría"},{"id":"n-bib-w","x":-1,"z":-42,"landmark":"Andador Biblioteca"},{"id":"n-bib-s","x":-10.5,"z":-38.5,"landmark":"Acceso Biblioteca / UAG Solutions"},{"id":"n-bib-e","x":-20,"z":-40,"landmark":"Corredor este Biblioteca"},{"id":"n-fp-n","x":-10.5,"z":-32,"landmark":"Zona Food Point Norte"},{"id":"n-fp-c","x":-10.5,"z":-24.5,"landmark":"Explanada Food Point Central"},{"id":"n-fp-e","x":-20.5,"z":-25,"landmark":"Corredor Food Point – Edificio E"},{"id":"n-b-n","x":-4.5,"z":-21,"landmark":"Explanada Edificio B"},{"id":"n-b-w","x":9,"z":-18,"landmark":"Corredor entre Rectoría y Edificio B"},{"id":"n-b-s","x":-1,"z":-7,"landmark":"Plazoleta entre Edificio A y B"},{"id":"n-b-e","x":-18.5,"z":-18.5,"landmark":"Costado este Edificio B"},{"id":"n-a-w","x":20.5,"z":-3,"landmark":"Extremo oeste Edificio A"},{"id":"n-a-c","x":9,"z":-5.5,"landmark":"Explanada Edificio A"},{"id":"n-a-s","x":9,"z":2.5,"landmark":"Paso sur Edificio A – E6"},{"id":"n-c-w","x":-6.5,"z":-1.5,"landmark":"Extremo oeste Edificio C"},{"id":"n-c-s","x":-18.5,"z":5.5,"landmark":"Corredor sur Edificio C – E6"},{"id":"n-d-w","x":-24.5,"z":-12,"landmark":"Corredor Food Point D"},{"id":"n-d-n","x":-32,"z":-10.5,"landmark":"Frente norte Edificio D"},{"id":"n-d-s","x":-33,"z":2,"landmark":"Costado sur Edificio D"},{"id":"n-d-e","x":-49,"z":-8,"landmark":"Extremo este Edificio D"},{"id":"n-e-n","x":-37,"z":-33,"landmark":"Corredor norte Edificio E"},{"id":"n-e-e","x":-52.5,"z":-26.5,"landmark":"Acceso este Edificio E (Tacos Jorgillo)"},{"id":"n-e-s","x":-37.5,"z":-17.5,"landmark":"Andador sur Edificio E"},{"id":"n-i-w","x":-26.5,"z":-42,"landmark":"Acceso oeste Edificio I"},{"id":"n-i-s","x":-41.5,"z":-40.5,"landmark":"Explanada sur Edificio I"},{"id":"n-h-w","x":-54,"z":-41.5,"landmark":"Andador entre Edificio I y H"},{"id":"n-h-s","x":-60,"z":-36.5,"landmark":"Plazoleta entre Edificio H y G"},{"id":"n-g-w","x":-58,"z":-26.5,"landmark":"Acceso oeste Edificio G"},{"id":"n-g-s","x":-74.5,"z":-18.5,"landmark":"Acceso sur Edificio G"},{"id":"n-f-w","x":-53,"z":-16.5,"landmark":"Acceso oeste Edificio F"},{"id":"n-f-s","x":-62,"z":-12,"landmark":"Andador sur Edificio F – E5"},{"id":"n-e5","x":-63,"z":-5.5,"landmark":"Estacionamiento E5"},{"id":"n-j-w","x":-49,"z":6.5,"landmark":"Acceso Edificio J / Incubadora"},{"id":"n-e10","x":-46.5,"z":11,"landmark":"Estacionamiento E10"},{"id":"n-e6-n","x":-3.5,"z":7.5,"landmark":"Acceso norte Estacionamiento E6"},{"id":"n-e6-c","x":-3.5,"z":16.5,"landmark":"Estacionamiento E6"},{"id":"n-e6-w","x":22,"z":12,"landmark":"Costado oeste E6"},{"id":"n-e7","x":27.5,"z":25,"landmark":"Estacionamiento E7"},{"id":"n-p2-road","x":32,"z":46,"landmark":"Vialidad Puerta 2"},{"id":"n-p2","x":39.5,"z":57.5,"landmark":"Puerta 2"},{"id":"n-e8","x":48.5,"z":57.5,"landmark":"Estacionamiento E8"},{"id":"n-p2-south","x":58,"z":76,"landmark":"Salida Sur Av. Patria (Vivero / Planta Física)"},{"id":"n-dep-nw","x":64,"z":-55,"landmark":"Andador Canchas de Futbol Norte"},{"id":"n-dep-c","x":64,"z":-33,"landmark":"Andador Coliseo GNP – Canchas 2 y 3"},{"id":"n-dep-mid-e","x":24.5,"z":-32,"landmark":"Cruce Zona Deportiva – Rectoría"},{"id":"n-dep-mid-s","x":24.5,"z":-15,"landmark":"Cruce Cancha 5 – Edificio A"},{"id":"n-dep-col-s","x":65,"z":-14,"landmark":"Museo Teco / Acceso Sur Coliseo"},{"id":"n-dep-basq","x":72,"z":-1.5,"landmark":"Canchas de Basquetbol"},{"id":"n-dep-fronton","x":53,"z":-1,"landmark":"Zona Crossfit y Frontón"},{"id":"n-dep-tenis-n","x":37,"z":-3,"landmark":"Acceso Canchas de Tenis"},{"id":"n-dep-tenis-e","x":24.5,"z":5,"landmark":"Costado este Canchas de Tenis"},{"id":"n-dep-rapido","x":55,"z":12,"landmark":"Zona Futbol Rápido y Voleibol"},{"id":"n-dep-alberca","x":46.5,"z":23,"landmark":"Acceso Alberca Olímpica y Voleibol"},{"id":"n-dep-gym","x":45,"z":39,"landmark":"Andador Alberca – Gimnasio Universitario"},{"id":"n-e11","x":86,"z":19.5,"landmark":"Estacionamiento Puerta Terraza (E11)"},{"id":"n-patria-col","x":96,"z":-35,"landmark":"Av. Patria (Coliseo)"},{"id":"n-patria-amer","x":85,"z":43,"landmark":"Zona Estadio 23 de Octubre"},{"id":"n-patria-soft","x":76,"z":67,"landmark":"Zona Cancha de Softbol"},{"id":"n-psicologia","x":-57.5,"z":-30.5,"landmark":"Facultad de Psicología"},{"id":"n-prepa","x":-75.5,"z":-17.5,"landmark":"Preparatoria UAG"}],"edges":[{"from":"n-p1-ext","to":"n-p1"},{"from":"n-p1","to":"n-p1-in"},{"from":"n-p1-in","to":"n-nr-1"},{"from":"n-nr-1","to":"n-nr-2"},{"from":"n-nr-2","to":"n-nr-3"},{"from":"n-nr-3","to":"n-nr-4"},{"from":"n-nr-4","to":"n-nr-5"},{"from":"n-nr-5","to":"n-nr-6"},{"from":"n-nr-6","to":"n-nr-7"},{"from":"n-nr-7","to":"n-nr-8"},{"from":"n-nr-8","to":"n-east-1"},{"from":"n-east-1","to":"n-east-2"},{"from":"n-east-2","to":"n-east-3"},{"from":"n-east-3","to":"n-east-4"},{"from":"n-east-3","to":"n-e4"},{"from":"n-e4","to":"n-east-5"},{"from":"n-e4","to":"n-e5"},{"from":"n-nr-2","to":"n-e1-c"},{"from":"n-nr-2","to":"n-e1-w"},{"from":"n-e1-w","to":"n-e1-c"},{"from":"n-e1-c","to":"n-e1-s"},{"from":"n-e1-w","to":"n-e1-s"},{"from":"n-e1-s","to":"n-rect-n"},{"from":"n-e1-s","to":"n-rect-w"},{"from":"n-e1-s","to":"n-dep-mid-e"},{"from":"n-nr-5","to":"n-e2-c"},{"from":"n-e2-c","to":"n-i-s"},{"from":"n-e2-c","to":"n-h-w"},{"from":"n-nr-7","to":"n-e3-c"},{"from":"n-e3-c","to":"n-h-w"},{"from":"n-e3-c","to":"n-east-1"},{"from":"n-rect-n","to":"n-rect-w"},{"from":"n-rect-n","to":"n-bib-w"},{"from":"n-rect-w","to":"n-rect-s"},{"from":"n-rect-s","to":"n-b-w"},{"from":"n-rect-n","to":"n-rect-e"},{"from":"n-rect-e","to":"n-fp-c"},{"from":"n-rect-e","to":"n-b-w"},{"from":"n-rect-e","to":"n-b-n"},{"from":"n-nr-3","to":"n-bib-w"},{"from":"n-nr-4","to":"n-bib-e"},{"from":"n-bib-w","to":"n-bib-s"},{"from":"n-bib-s","to":"n-bib-e"},{"from":"n-bib-s","to":"n-fp-n"},{"from":"n-fp-n","to":"n-fp-c"},{"from":"n-fp-n","to":"n-fp-e"},{"from":"n-fp-c","to":"n-fp-e"},{"from":"n-fp-c","to":"n-b-n"},{"from":"n-fp-c","to":"n-b-e"},{"from":"n-b-n","to":"n-b-e"},{"from":"n-b-w","to":"n-b-s"},{"from":"n-b-w","to":"n-a-c"},{"from":"n-b-s","to":"n-a-c"},{"from":"n-b-s","to":"n-c-w"},{"from":"n-b-s","to":"n-b-e"},{"from":"n-b-e","to":"n-d-w"},{"from":"n-b-e","to":"n-fp-e"},{"from":"n-a-w","to":"n-a-c"},{"from":"n-a-w","to":"n-a-s"},{"from":"n-a-w","to":"n-rect-s"},{"from":"n-c-w","to":"n-a-c"},{"from":"n-a-s","to":"n-c-w"},{"from":"n-a-s","to":"n-e6-n"},{"from":"n-c-w","to":"n-c-s"},{"from":"n-c-w","to":"n-d-w"},{"from":"n-c-w","to":"n-e6-n"},{"from":"n-c-s","to":"n-d-s"},{"from":"n-c-s","to":"n-e6-n"},{"from":"n-d-w","to":"n-d-n"},{"from":"n-d-w","to":"n-d-s"},{"from":"n-d-n","to":"n-e-s"},{"from":"n-d-n","to":"n-d-e"},{"from":"n-d-s","to":"n-d-e"},{"from":"n-d-s","to":"n-j-w"},{"from":"n-d-e","to":"n-j-w"},{"from":"n-d-e","to":"n-e5"},{"from":"n-d-e","to":"n-f-s"},{"from":"n-bib-e","to":"n-i-w"},{"from":"n-bib-e","to":"n-e-n"},{"from":"n-fp-e","to":"n-e-n"},{"from":"n-fp-e","to":"n-e-s"},{"from":"n-i-w","to":"n-i-s"},{"from":"n-i-w","to":"n-e-n"},{"from":"n-i-s","to":"n-h-w"},{"from":"n-i-s","to":"n-e-n"},{"from":"n-e-n","to":"n-e-e"},{"from":"n-e-s","to":"n-e-e"},{"from":"n-e-s","to":"n-f-w"},{"from":"n-e-e","to":"n-g-w"},{"from":"n-e-e","to":"n-f-w"},{"from":"n-e-e","to":"n-h-s"},{"from":"n-h-w","to":"n-h-s"},{"from":"n-h-s","to":"n-g-w"},{"from":"n-h-s","to":"n-east-2"},{"from":"n-g-w","to":"n-f-w"},{"from":"n-g-w","to":"n-g-s"},{"from":"n-g-s","to":"n-east-3"},{"from":"n-g-s","to":"n-f-s"},{"from":"n-east-3","to":"n-east-4"},{"from":"n-f-w","to":"n-f-s"},{"from":"n-f-s","to":"n-e5"},{"from":"n-j-w","to":"n-e10"},{"from":"n-j-w","to":"n-e5"},{"from":"n-e6-n","to":"n-e6-c"},{"from":"n-e6-n","to":"n-e6-w"},{"from":"n-e6-c","to":"n-e6-w"},{"from":"n-e6-c","to":"n-j-w"},{"from":"n-a-w","to":"n-e6-w"},{"from":"n-e6-w","to":"n-e7"},{"from":"n-e7","to":"n-p2-road"},{"from":"n-p2-road","to":"n-p2"},{"from":"n-p2","to":"n-e8"},{"from":"n-p2","to":"n-p2-south"},{"from":"n-e8","to":"n-p2-south"},{"from":"n-p1-in","to":"n-dep-nw"},{"from":"n-p1-in","to":"n-patria-col"},{"from":"n-dep-nw","to":"n-dep-c"},{"from":"n-dep-nw","to":"n-e1-w"},{"from":"n-dep-c","to":"n-dep-mid-e"},{"from":"n-dep-c","to":"n-dep-col-s"},{"from":"n-dep-mid-e","to":"n-dep-mid-s"},{"from":"n-dep-mid-s","to":"n-a-w"},{"from":"n-dep-mid-s","to":"n-dep-tenis-n"},{"from":"n-dep-mid-s","to":"n-dep-tenis-e"},{"from":"n-dep-col-s","to":"n-dep-basq"},{"from":"n-dep-col-s","to":"n-dep-fronton"},{"from":"n-dep-basq","to":"n-dep-fronton"},{"from":"n-dep-basq","to":"n-e11"},{"from":"n-dep-fronton","to":"n-dep-tenis-n"},{"from":"n-dep-fronton","to":"n-dep-rapido"},{"from":"n-dep-tenis-n","to":"n-dep-tenis-e"},{"from":"n-dep-tenis-e","to":"n-e6-w"},{"from":"n-dep-tenis-e","to":"n-e7"},{"from":"n-dep-rapido","to":"n-dep-alberca"},{"from":"n-dep-rapido","to":"n-e11"},{"from":"n-dep-alberca","to":"n-e7"},{"from":"n-dep-alberca","to":"n-dep-gym"},{"from":"n-dep-gym","to":"n-p2-road"},{"from":"n-dep-gym","to":"n-e8"},{"from":"n-patria-col","to":"n-dep-basq"},{"from":"n-e11","to":"n-patria-amer"},{"from":"n-patria-amer","to":"n-patria-soft"},{"from":"n-patria-soft","to":"n-e8"},{"from":"n-patria-soft","to":"n-p2-south"},{"from":"n-psicologia","to":"n-e-e"},{"from":"n-psicologia","to":"n-g-w"},{"from":"n-psicologia","to":"n-h-s"},{"from":"n-prepa","to":"n-g-s"},{"from":"n-prepa","to":"n-f-w"},{"from":"n-prepa","to":"n-e4"}]};
+// ====== Campus Grounds & Road Polygons (World X, Z) ======
+const CAMPUS_PERIMETER = [
+  [102,-88],[65,-79],[22,-69],[-35,-65],[-68,-69],[-88,-60],[-103,-45],[-104,-22],
+  [-92,-8],[-62,4],[-32,16],[0,22],[25,27],[36,52],[55,73],[78,86],[93,48],[102,-10]
+];
+const AV_PATRIA_ROAD = [
+  [107,-93],[66,-83],[20,-72],[-38,-68],[-71,-72],[-92,-63],[-107,-46],[-108,-20],
+  [-95,-6],[-65,7],[-34,19],[24,30],[36,56],[56,77],[82,91],[99,48],[107,-10]
+];
+const PLAZA_ZONES = [
+  // Explanada Central (Rectoria - Biblioteca - B - E - A - C)
+  [[22,-42],[-24,-42],[-24,-19],[-55,-19],[-55,-10],[-22,-4],[-2,-6],[22,-6]],
+  // Zona Poniente (Psicología - G - H - I - Prepa)
+  [[-24,-48],[-88,-48],[-88,-16],[-52,-16],[-52,-36],[-24,-36]]
+];
+
+// ====== App State ======
+const state = {
+  cam: { tx: 0, tz: -6, yaw: 0, pitch: 0.36, dist: 235 },
+  goalCam: null,
+  dragMode: 'pan', // 'pan' | 'rotate'
+  yawAnchor: 0,
+  activeCat: 'all',
+  search: '',
+  selectedId: null,
+  hoveredId: null,
+  showAllPins: false,
+  origin: null, // { id, n, pos:[x,z] }
+  destId: null,
+  route: null,
+  isPicking: false,
+  navOpen: false,
+  minRouteKey: null,
+  gpsActive: false,
+  gpsWatchId: null,
+  gpsMsg: ''
+};
+
+// ====== Calibrated GPS (WGS84) -> Campus World (X, Z) ======
+// Orientación geográfica real (Norte arriba +Z, Este derecha +X) centrada en CU UAG (20.694° N, 103.419° O)
+function gpsToCampusXZ(lat, lon) {
+  const refLat = 20.69379, refLon = -103.41615;
+  const mLat = 111132.95;
+  const mLon = 111320.0 * Math.cos(refLat * Math.PI / 180);
+  const E = (lon - refLon) * mLon;
+  const N = (lat - refLat) * mLat;
+  const x = 81.0 + (0.234020) * E + (0.007544) * N;
+  const z = -35.0 + (0.018987) * E + (0.204708) * N;
+  const inside = x >= -125 && x <= 125 && z >= -110 && z <= 105;
+  return { x: Number(x.toFixed(2)), z: Number(z.toFixed(2)), inside };
+}
+function haversineMeters(lat1, lon1, lat2, lon2) {
+  const rad = d => d * Math.PI / 180, R = 6371000;
+  const dLat = rad(lat2 - lat1), dLon = rad(lon2 - lon1);
+  const a = Math.sin(dLat/2)**2 + Math.cos(rad(lat1))*Math.cos(rad(lat2))*Math.sin(dLon/2)**2;
+  return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
+const poiById = new Map(DATA.pois.map(p => [p.id, p]));
+
+// ====== A* Pathfinding ======
+const nodeMap = new Map(DATA.nodes.map(n => [n.id, n]));
+const adj = new Map();
+DATA.nodes.forEach(n => adj.set(n.id, []));
+DATA.edges.forEach(e => {
+  const a = nodeMap.get(e.from), b = nodeMap.get(e.to);
+  if (!a || !b) return;
+  const d = Math.hypot(a.x - b.x, a.z - b.z);
+  adj.get(e.from).push({ to: e.to, d });
+  adj.get(e.to).push({ to: e.from, d });
+});
+
+function nearestNode(x, z) {
+  let best = DATA.nodes[0], bd = Infinity;
+  for (const n of DATA.nodes) {
+    const d = Math.hypot(n.x - x, n.z - z);
+    if (d < bd) { bd = d; best = n; }
+  }
+  return best;
+}
+
+function shortestPath(sId, gId) {
+  if (sId === gId) return [nodeMap.get(sId)];
+  const dist = new Map(), prev = new Map(), unv = new Set(nodeMap.keys());
+  for (const id of unv) { dist.set(id, Infinity); prev.set(id, null); }
+  dist.set(sId, 0);
+  const gNode = nodeMap.get(gId);
+  while (unv.size) {
+    let u = null, best = Infinity;
+    for (const id of unv) {
+      const n = nodeMap.get(id);
+      const f = dist.get(id) + Math.hypot(n.x - gNode.x, n.z - gNode.z) * 0.5;
+      if (f < best) { best = f; u = id; }
+    }
+    if (!u || dist.get(u) === Infinity || u === gId) break;
+    unv.delete(u);
+    for (const ed of adj.get(u)) {
+      if (!unv.has(ed.to)) continue;
+      const alt = dist.get(u) + ed.d;
+      if (alt < dist.get(ed.to)) { dist.set(ed.to, alt); prev.set(ed.to, u); }
+    }
+  }
+  const res = [];
+  let cur = gId;
+  while (cur) { res.unshift(nodeMap.get(cur)); cur = prev.get(cur); }
+  return res[0] && res[0].id === sId ? res : [];
+}
+
+function computeRoute(origin, dest) {
+  const sn = nearestNode(origin.pos[0], origin.pos[1]);
+  const en = nearestNode(dest.pos[0], dest.pos[1]);
+  const path = shortestPath(sn.id, en.id);
+  const pts = [[origin.pos[0], origin.pos[1]]];
+  for (const n of path) {
+    const last = pts[pts.length - 1];
+    if (Math.hypot(n.x - last[0], n.z - last[1]) > 1.2) pts.push([n.x, n.z]);
+  }
+  const last = pts[pts.length - 1];
+  if (Math.hypot(dest.pos[0] - last[0], dest.pos[1] - last[1]) > 1) pts.push([dest.pos[0], dest.pos[1]]);
+  let wd = 0;
+  for (let i = 1; i < pts.length; i++) wd += Math.hypot(pts[i][0] - pts[i-1][0], pts[i][1] - pts[i-1][1]);
+  const meters = Math.max(5, Math.round(wd * 3.55));
+  const mins = Math.max(1, Math.round(meters / 75));
+  const lms = [];
+  for (const n of path) if (n.landmark && lms[lms.length - 1] !== n.landmark) lms.push(n.landmark);
+  const steps = [`Inicia en ${origin.n}.`];
+  lms.slice(0, 4).forEach((lm, i) => steps.push((i === 0 ? 'Camina hacia ' : 'Continúa por ') + lm + '.'));
+  steps.push(`Llega a tu destino: ${dest.n} (~${meters} m).`);
+  return { originId: origin.id, destId: dest.id, destName: dest.n, pts, meters, mins, steps };
+}
+
+// ====== 3D Projection Math ======
+const canvas = document.getElementById('map3d');
+const ctx = canvas.getContext('2d');
+let W = 0, H = 0, DPR = 1;
+
+function resize() {
+  DPR = Math.min(window.devicePixelRatio || 1, 2);
+  W = canvas.clientWidth; H = canvas.clientHeight;
+  canvas.width = Math.round(W * DPR); canvas.height = Math.round(H * DPR);
+}
+window.addEventListener('resize', resize);
+resize();
+
+function toCam(wx, wy, wz) {
+  const c = state.cam;
+  const dx = wx - c.tx, dy = wy, dz = wz - c.tz;
+  const cy = Math.cos(c.yaw), sy = Math.sin(c.yaw);
+  const rx = dx * cy - dz * sy;
+  const rz = dx * sy + dz * cy;
+  const cp = Math.cos(c.pitch), sp = Math.sin(c.pitch);
+  const ry = dy * cp + rz * sp;
+  const depth = -dy * sp + rz * cp + c.dist;
+  return { rx, ry, depth };
+}
+
+function project(wx, wy, wz) {
+  const { rx, ry, depth } = toCam(wx, wy, wz);
+  if (depth < 4) return null;
+  const fovScale = Math.min(W, H) * 1.15;
+  return {
+    sx: W / 2 + (rx / depth) * fovScale,
+    sy: H / 2 - (ry / depth) * fovScale,
+    depth,
+    scale: fovScale / depth
+  };
+}
+
+function unprojectGround(sx, sy) {
+  // Raycast to y=0 via analytic inverse of project(x,0,z)
+  const c = state.cam;
+  const fovScale = Math.min(W, H) * 1.15;
+  const nx = (sx - W / 2) / fovScale;
+  const ny = -(sy - H / 2) / fovScale;
+  const cp = Math.cos(c.pitch), sp = Math.sin(c.pitch);
+  const denom = sp - ny * cp;
+  if (Math.abs(denom) < 0.05) return null;
+  const rz = (ny * c.dist) / denom;
+  const depth = rz * cp + c.dist;
+  if (depth < 4) return null;
+  const rx = nx * depth;
+  const cy = Math.cos(c.yaw), sy2 = Math.sin(c.yaw);
+  const wx = rx * cy + rz * sy2 + c.tx;
+  const wz = -rx * sy2 + rz * cy + c.tz;
+  return [Math.max(-108, Math.min(108, wx)), Math.max(-94, Math.min(94, wz))];
+}
+
+function shadeHex(hex, factor) {
+  const n = parseInt(hex.slice(1), 16);
+  const r = Math.min(255, Math.max(0, Math.round(((n >> 16) & 255) * factor)));
+  const g = Math.min(255, Math.max(0, Math.round(((n >> 8) & 255) * factor)));
+  const b = Math.min(255, Math.max(0, Math.round((n & 255) * factor)));
+  return `rgb(${r},${g},${b})`;
+}
+
+function drawPoly(pts3d, fill, stroke, lw = 1) {
+  const near = 4;
+  const camPts = pts3d.map(p => toCam(p[0], p[1], p[2]));
+  const clipped = [];
+  for (let i = 0; i < camPts.length; i++) {
+    const a = camPts[i], b = camPts[(i + 1) % camPts.length];
+    const aIn = a.depth >= near, bIn = b.depth >= near;
+    if (aIn) clipped.push(a);
+    if (aIn !== bIn) {
+      const t = (near - a.depth) / (b.depth - a.depth);
+      clipped.push({
+        rx: a.rx + (b.rx - a.rx) * t,
+        ry: a.ry + (b.ry - a.ry) * t,
+        depth: near
+      });
+    }
+  }
+  if (clipped.length < 3) return;
+  const fovScale = Math.min(W, H) * 1.15;
+  ctx.beginPath();
+  for (let i = 0; i < clipped.length; i++) {
+    const pt = clipped[i];
+    const sx = W / 2 + (pt.rx / pt.depth) * fovScale;
+    const sy = H / 2 - (pt.ry / pt.depth) * fovScale;
+    if (i === 0) ctx.moveTo(sx, sy);
+    else ctx.lineTo(sx, sy);
+  }
+  ctx.closePath();
+  if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+  if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = lw; ctx.stroke(); }
+}
+
+function drawLine3d(a3d, b3d, stroke, lw = 1, dash = null) {
+  const near = 4;
+  let a = toCam(a3d[0], a3d[1], a3d[2]);
+  let b = toCam(b3d[0], b3d[1], b3d[2]);
+  if (a.depth < near && b.depth < near) return;
+  if (a.depth < near) {
+    const t = (near - a.depth) / (b.depth - a.depth);
+    a = { rx: a.rx + (b.rx - a.rx) * t, ry: a.ry + (b.ry - a.ry) * t, depth: near };
+  } else if (b.depth < near) {
+    const t = (near - b.depth) / (a.depth - b.depth);
+    b = { rx: b.rx + (a.rx - b.rx) * t, ry: b.ry + (a.ry - b.ry) * t, depth: near };
+  }
+  const fovScale = Math.min(W, H) * 1.15;
+  ctx.save();
+  if (dash) ctx.setLineDash(dash);
+  ctx.strokeStyle = stroke;
+  ctx.lineWidth = lw;
+  ctx.beginPath();
+  ctx.moveTo(W / 2 + (a.rx / a.depth) * fovScale, H / 2 - (a.ry / a.depth) * fovScale);
+  ctx.lineTo(W / 2 + (b.rx / b.depth) * fovScale, H / 2 - (b.ry / b.depth) * fovScale);
+  ctx.stroke();
+  ctx.restore();
+}
+
+function rectCorners(cx, cz, w, d, rot = 0) {
+  const hw = w / 2, hd = d / 2, c = Math.cos(-rot), s = Math.sin(-rot);
+  return [[-hw,-hd],[hw,-hd],[hw,hd],[-hw,hd]].map(([lx,lz]) => [
+    cx + lx * c - lz * s,
+    cz + lx * s + lz * c
+  ]);
+}
+
+let pinHitboxes = [];
+let bldHitboxes = [];
+
+function render(now) {
+  const t = now * 0.001;
+  if (state.goalCam) {
+    const g = state.goalCam;
+    let done = true;
+    for (const k of ['tx','tz','yaw','pitch','dist']) {
+      let diff = g[k] - state.cam[k];
+      if (k === 'yaw') diff = Math.atan2(Math.sin(diff), Math.cos(diff));
+      if (Math.abs(diff) > 0.004) { state.cam[k] += diff * 0.14; done = false; }
+      else state.cam[k] = g[k];
+    }
+    if (done) {
+      state.cam.yaw = Math.atan2(Math.sin(state.cam.yaw), Math.cos(state.cam.yaw));
+      state.goalCam = null;
+    }
+  }
+
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  const fovScale = Math.min(W, H) * 1.15;
+  const horizonY = H / 2 - Math.tan(state.cam.pitch) * fovScale;
+
+  // True 3D Sky & Ground Horizon (eliminates floating island effect)
+  if (horizonY > 0) {
+    const skyH = Math.min(H, horizonY + 8);
+    const skyGrad = ctx.createLinearGradient(0, 0, 0, skyH);
+    skyGrad.addColorStop(0, '#9EC4E6');
+    skyGrad.addColorStop(0.68, '#D7E7F4');
+    skyGrad.addColorStop(1, '#EDF2F6');
+    ctx.fillStyle = skyGrad;
+    ctx.fillRect(0, 0, W, skyH);
+  }
+  const groundTop = Math.max(0, horizonY);
+  if (groundTop < H) {
+    const gGrad = ctx.createLinearGradient(0, groundTop, 0, H);
+    gGrad.addColorStop(0, horizonY > -20 ? '#E4EAE2' : '#DDE3D8');
+    gGrad.addColorStop(0.25, '#D7DFD1');
+    gGrad.addColorStop(1, '#CDD6C5');
+    ctx.fillStyle = gGrad;
+    ctx.fillRect(0, groundTop, W, H - groundTop);
+  }
+
+  // Surrounding city urban grid (y = -0.14) so terrain depth reads at ground level
+  for (let g = -240; g <= 240; g += 40) {
+    drawLine3d([g, -0.14, -240], [g, -0.14, 240], 'rgba(95,112,95,0.12)', 1);
+    drawLine3d([-240, -0.14, g], [240, -0.14, g], 'rgba(95,112,95,0.12)', 1);
+  }
+
+  // Surrounding urban city blocks & parks outside campus perimeter
+  [
+    [[210,-220],[130,-220],[112,-100],[195,-105]],
+    [[195,-85],[115,-88],[110,-5],[190,0]],
+    [[188,18],[108,12],[98,92],[180,100]],
+    [[175,112],[88,100],[68,215],[165,220]],
+    [[-118,-75],[-215,-75],[-215,15],[-112,10]],
+    [[-98,-155],[-210,-155],[-210,-85],[-92,-85]],
+    [[45,-185],[-80,-185],[-80,-82],[45,-88]],
+    [[-12,35],[-125,20],[-135,120],[-15,135]]
+  ].forEach((blk, idx) => {
+    drawPoly(blk.map(([x,z]) => [x, -0.11, z]), idx % 2 === 0 ? '#CFD7C7' : '#D6DDD0', 'rgba(120,132,118,0.22)', 1);
+  });
+
+  // Extended Av. Patria (East border) & connecting avenues continuing to the horizon
+  drawPoly([[124,-245],[110,-245],[94,-88],[112,-88]], '#A5AAB0', '#8F959C', 1);
+  drawPoly([[94,85],[76,85],[52,245],[70,245]], '#A5AAB0', '#8F959C', 1);
+  drawPoly([[108,-12],[205,-6],[205,8],[106,4]], '#ADB2B8', '#969CA3', 1);
+  drawPoly(AV_PATRIA_ROAD.map(([x,z]) => [x, -0.05, z]), '#B1B6BC', '#91979F', 1.4);
+  drawLine3d([117,-0.02,-235], [102,-0.02,-88], 'rgba(255,255,255,0.65)', 1.4, [8, 8]);
+  drawLine3d([102,-0.02,-88], [97,-0.02,10], 'rgba(255,255,255,0.6)', 1.4, [8, 8]);
+  drawLine3d([97,-0.02,10], [84,-0.02,88], 'rgba(255,255,255,0.6)', 1.4, [8, 8]);
+  drawLine3d([84,-0.02,88], [62,-0.02,235], 'rgba(255,255,255,0.65)', 1.4, [8, 8]);
+
+  // Campus base grounds
+  drawPoly(CAMPUS_PERIMETER.map(([x,z]) => [x, 0, z]), '#7C9742', '#647C32', 1.2);
+  PLAZA_ZONES.forEach(poly => drawPoly(poly.map(([x,z]) => [x, 0.02, z]), '#CFD3D8'));
+
+  // Parking pads
+  DATA.parking.forEach(pk => {
+    const isSel = state.selectedId === pk.poiId;
+    const pts = rectCorners(pk.cx, pk.cz, pk.width, pk.depth, pk.rotationY || 0).map(([x,z]) => [x, 0.03, z]);
+    drawPoly(pts, isSel ? 'rgba(124,29,37,0.38)' : '#B8BCC2', isSel ? '#F18A00' : '#9AA0A8', isSel ? 2 : 1);
+  });
+
+  // Sports areas
+  DATA.sports.forEach(sp => {
+    const pts = rectCorners(sp.cx, sp.cz, sp.width, sp.depth, sp.rotationY || 0);
+    let col = '#2F5123';
+    if (sp.kind === 'track') col = '#8F4D4B';
+    else if (sp.kind === 'pool') col = '#189AD3';
+    else if (sp.kind === 'tennis') col = '#AA6F6B';
+    else if (sp.kind === 'basketball') col = '#356BA3';
+    else if (sp.kind === 'volleyball') col = '#DFC8A2';
+    else if (sp.kind === 'baseball' || sp.kind === 'fronton' || sp.kind === 'crossfit') col = '#A3907D';
+    drawPoly(pts.map(([x,z]) => [x, 0.06, z]), col, 'rgba(255,255,255,0.45)', 1);
+    if (sp.kind === 'track') {
+      const inner = rectCorners(sp.cx, sp.cz, 13.5, 24, 0).map(([x,z]) => [x, 0.12, z]);
+      drawPoly(inner, '#2C4920', '#FFFFFF', 1.2);
+    }
+  });
+
+  // Reflecting pool south of Biblioteca
+  drawPoly(rectCorners(-10.5, -55.2, 11.6, 1.8).map(([x,z]) => [x, 0.08, z]), '#189AD3');
+
+  // ====== Collect depth-sorted 3D items (building volumes & trees) ======
+  const drawables = [];
+  bldHitboxes = [];
+
+  DATA.buildings.forEach(b => {
+    const isSel = state.selectedId === b.poiId;
+    const isHov = state.hoveredId === b.poiId;
+    b.volumes.forEach(v => {
+      const p = project(v.cx, v.height * 0.5, v.cz);
+      if (!p) return;
+      drawables.push({ type: 'vol', depth: p.depth, b, v, isSel, isHov });
+    });
+  });
+
+  DATA.trees.forEach(([tx, tz, sc]) => {
+    const p = project(tx, 1.5 * sc, tz);
+    if (p) drawables.push({ type: 'tree', depth: p.depth, tx, tz, sc, p });
+  });
+
+  drawables.sort((a, b) => b.depth - a.depth);
+
+  // Soft shadows first
+  drawables.forEach(item => {
+    if (item.type !== 'vol') return;
+    const v = item.v;
+    const sh = rectCorners(v.cx + v.height * 0.45, v.cz + v.height * 0.35, v.width, v.depth, v.rotationY || 0);
+    drawPoly(sh.map(([x,z]) => [x, 0.04, z]), 'rgba(18,28,40,0.16)');
+  });
+
+  // Draw 3D sorted objects
+  drawables.forEach(item => {
+    if (item.type === 'tree') {
+      const { tx, tz, sc, p } = item;
+      const base = project(tx, 0, tz);
+      const top = project(tx, 2.7 * sc, tz);
+      if (!base || !top) return;
+      ctx.strokeStyle = '#6D4C3D';
+      ctx.lineWidth = Math.max(1.5, 0.42 * p.scale * sc);
+      ctx.beginPath(); ctx.moveTo(base.sx, base.sy); ctx.lineTo(top.sx, top.sy + 3); ctx.stroke();
+      const r1 = Math.max(3, 1.45 * p.scale * sc);
+      ctx.fillStyle = '#4B7B2B';
+      ctx.beginPath(); ctx.arc(top.sx, top.sy + r1 * 0.35, r1, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#689F38';
+      ctx.beginPath(); ctx.arc(top.sx - r1 * 0.18, top.sy - r1 * 0.15, r1 * 0.72, 0, Math.PI * 2); ctx.fill();
+      return;
+    }
+
+    const { b, v, isSel, isHov } = item;
+    const basePts = rectCorners(v.cx, v.cz, v.width, v.depth, v.rotationY || 0);
+    const botCam = basePts.map(([x,z]) => toCam(x, 0, z));
+    const top = basePts.map(([x,z]) => project(x, v.height, z));
+
+    // Wall faces sorted back-to-front by edge midpoint depth
+    const walls = [];
+    for (let i = 0; i < 4; i++) {
+      const j = (i + 1) % 4;
+      const midD = (botCam[i].depth + botCam[j].depth) * 0.5;
+      const shade = [0.84, 0.74, 0.94, 1.0][i];
+      walls.push({ i, j, midD, shade });
+    }
+    walls.sort((a, c) => c.midD - a.midD);
+
+    const wallCol = v.wallColor || '#F2EFEA';
+    walls.forEach(({ i, j, shade }) => {
+      const [ax, az] = basePts[i], [bx, bz] = basePts[j];
+      drawPoly([[ax, 0, az], [bx, 0, bz], [bx, v.height, bz], [ax, v.height, az]], shadeHex(wallCol, shade), 'rgba(0,0,0,0.08)', 0.8);
+    });
+
+    // Roof polygon
+    const roofCol = v.hasSkylight ? '#A7D3E8' : (v.roofColor || '#9B4D4B');
+    const fillRoof = isSel ? '#D96B27' : isHov ? shadeHex(roofCol, 1.15) : roofCol;
+    drawPoly(basePts.map(([x,z]) => [x, v.height, z]), fillRoof, isSel ? '#F18A00' : 'rgba(255,255,255,0.45)', isSel ? 2.2 : 1);
+
+    // Register roof hitbox when all roof corners are in front of camera
+    if (top.every(Boolean)) {
+      const xs = top.map(q => q.sx), ys = top.map(q => q.sy);
+      bldHitboxes.push({
+        poiId: b.poiId,
+        minX: Math.min(...xs), maxX: Math.max(...xs),
+        minY: Math.min(...ys), maxY: Math.max(...ys)
+      });
+    }
+  });
+
+  // ====== 3D Route Path ======
+  if (state.route && state.route.pts.length >= 2) {
+    const rPts = state.route.pts.map(([x, z]) => project(x, 0.75, z)).filter(Boolean);
+    if (rPts.length >= 2) {
+      ctx.save();
+      ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      ctx.strokeStyle = 'rgba(124,29,37,0.45)'; ctx.lineWidth = 8;
+      ctx.beginPath(); ctx.moveTo(rPts[0].sx, rPts[0].sy);
+      rPts.slice(1).forEach(p => ctx.lineTo(p.sx, p.sy)); ctx.stroke();
+
+      ctx.strokeStyle = '#F18A00'; ctx.lineWidth = 4.5;
+      ctx.beginPath(); ctx.moveTo(rPts[0].sx, rPts[0].sy);
+      rPts.slice(1).forEach(p => ctx.lineTo(p.sx, p.sy)); ctx.stroke();
+
+      // Animated traveling pulse beads
+      const total = state.route.pts.length - 1;
+      for (let b = 0; b < 5; b++) {
+        const u = ((t * 0.25 + b / 5) % 1) * total;
+        const idx = Math.min(total - 1, Math.floor(u));
+        const frac = u - idx;
+        const ax = state.route.pts[idx][0], az = state.route.pts[idx][1];
+        const bx = state.route.pts[idx + 1][0], bz = state.route.pts[idx + 1][1];
+        const mp = project(ax + (bx - ax) * frac, 1.0, az + (bz - az) * frac);
+        if (mp) {
+          ctx.fillStyle = '#fff'; ctx.strokeStyle = '#7C1D25'; ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.arc(mp.sx, mp.sy, 4.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        }
+      }
+      ctx.restore();
+    }
+  }
+
+  // ====== Building Letter Badges ======
+  DATA.buildings.forEach(b => {
+    if (!b.id.startsWith('bld-') && b.id !== 'rectoria' && b.id !== 'biblioteca') return;
+    if (b.id === 'biblioteca' && state.selectedId === 'poi-34') return;
+    const p = project(b.labelPosition[0], b.labelPosition[1], b.labelPosition[2]);
+    if (!p) return;
+    const isSel = state.selectedId === b.poiId;
+    ctx.font = '700 11px system-ui, sans-serif';
+    const tw = ctx.measureText(b.code).width;
+    const bw = Math.max(24, tw + 12), bh = 22;
+    ctx.fillStyle = isSel ? '#7C1D25' : 'rgba(28,36,48,0.88)';
+    ctx.strokeStyle = isSel ? '#F18A00' : '#fff';
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.roundRect(p.sx - bw / 2, p.sy - bh / 2, bw, bh, 11);
+    ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(b.code, p.sx, p.sy + 0.5);
+    bldHitboxes.push({ poiId: b.poiId, minX: p.sx - bw/2, maxX: p.sx + bw/2, minY: p.sy - bh/2, maxY: p.sy + bh/2 });
+  });
+
+  // ====== Filtered POI Pins ======
+  pinHitboxes = [];
+  const hasSearch = state.search.trim().length > 0;
+  const visiblePois = getFilteredPois();
+  visiblePois.forEach(poi => {
+    const isBld = poi.cat === 'edificios';
+    const isSel = state.selectedId === poi.id;
+    const isHov = state.hoveredId === poi.id;
+    const isDest = state.destId === poi.id;
+    if (isBld && state.activeCat === 'all' && !hasSearch && !isSel && !isDest) return;
+    const showBadge = isSel || isHov || isDest || hasSearch || state.showAllPins ||
+      (state.activeCat !== 'all' && !isBld) || poi.cat === 'puertas' || poi.cat === 'estacionamientos' ||
+      poi.id === 'poi-53' || poi.id === 'poi-64' || poi.id === 'poi-62';
+    const base = project(poi.pos[0], 0.5, poi.pos[1]);
+    const head = project(poi.pos[0], isSel || isDest ? 4.2 : 2.5, poi.pos[1]);
+    if (!base || !head) return;
+    const col = CATS[poi.cat].c;
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.moveTo(base.sx, base.sy); ctx.lineTo(head.sx, head.sy); ctx.stroke();
+    ctx.fillStyle = col;
+    ctx.beginPath(); ctx.arc(head.sx, head.sy, isSel || isDest ? 6 : 4.2, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    if (showBadge) {
+      const txt = (isSel || isHov || isDest)
+        ? `${poi.c} · ${poi.n}`
+        : poi.cat === 'puertas'
+          ? (poi.c === 'P1' ? 'Puerta 1' : 'Puerta 2')
+          : poi.c;
+      ctx.font = '700 11px system-ui, sans-serif';
+      const tw = Math.min(180, ctx.measureText(txt).width);
+      const bw = tw + 12, bh = 20;
+      const bx = head.sx - bw / 2, by = head.sy - 24;
+      ctx.fillStyle = col;
+      ctx.strokeStyle = isSel || isDest ? '#F18A00' : '#fff';
+      ctx.lineWidth = isSel || isDest ? 2.4 : 1.5;
+      ctx.beginPath(); ctx.roundRect(bx, by, bw, bh, 10); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(txt, head.sx, by + bh / 2 + 0.5, 174);
+      pinHitboxes.push({ poiId: poi.id, minX: bx, maxX: bx + bw, minY: by, maxY: by + bh });
+    } else {
+      pinHitboxes.push({ poiId: poi.id, minX: head.sx - 8, maxX: head.sx + 8, minY: head.sy - 8, maxY: head.sy + 8 });
+    }
+  });
+
+  // ====== "Estoy aquí" Pulsing 3D Beacon ======
+  if (state.origin) {
+    const [ox, oz] = state.origin.pos;
+    const pulse = (t % 1.6) / 1.6;
+    const ringPts = [];
+    for (let a = 0; a < 20; a++) {
+      const th = (a / 20) * Math.PI * 2;
+      const rad = 1.5 + pulse * 4.2;
+      ringPts.push([ox + Math.cos(th) * rad, 0.2, oz + Math.sin(th) * rad]);
+    }
+    drawPoly(ringPts, null, `rgba(241,138,0,${(1 - pulse) * 0.9})`, 2.5);
+    const b0 = project(ox, 0.2, oz);
+    const b1 = project(ox, 5.5 + Math.sin(t * 3.5) * 0.4, oz);
+    if (b0 && b1) {
+      ctx.strokeStyle = '#F18A00'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(b0.sx, b0.sy); ctx.lineTo(b1.sx, b1.sy); ctx.stroke();
+      ctx.fillStyle = '#7C1D25'; ctx.strokeStyle = '#F18A00'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(b1.sx, b1.sy, 7, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.font = '700 11.5px system-ui, sans-serif';
+      const lbl = '📍 Estoy aquí';
+      const lw = ctx.measureText(lbl).width + 16;
+      ctx.fillStyle = '#7C1D25';
+      ctx.beginPath(); ctx.roundRect(b1.sx - lw / 2, b1.sy - 30, lw, 22, 11); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(lbl, b1.sx, b1.sy - 19);
+    }
+  }
+
+  // Update compass angle
+  document.getElementById('compassArrow').style.transform = `rotate(${Math.round(-state.cam.yaw * 180 / Math.PI)}deg)`;
+  requestAnimationFrame(render);
+}
+requestAnimationFrame(render);
+
+// ====== Filtering, Search & UI Wiring ======
+function getFilteredPois() {
+  const q = state.search.trim().toLowerCase();
+  return DATA.pois.filter(p => {
+    if (state.activeCat !== 'all' && p.cat !== state.activeCat) return false;
+    if (!q) return true;
+    return p.c.toLowerCase() === q || p.n.toLowerCase().includes(q) || p.z.toLowerCase().includes(q) ||
+      (p.br && p.br.toLowerCase().includes(q)) || p.kw.some(k => k.toLowerCase().includes(q));
+  });
+}
+
+function focusPoint(x, z, dist = 82) {
+  state.goalCam = { tx: x, tz: z, yaw: state.cam.yaw, pitch: 0.36, dist };
+}
+
+function selectPoi(id) {
+  const poi = poiById.get(id);
+  if (!poi) return;
+  state.selectedId = id;
+  focusPoint(poi.pos[0], poi.pos[1], poi.cat === 'edificios' ? 92 : 76);
+  renderLocationPanel(poi);
+}
+
+function renderLocationPanel(poi) {
+  const panel = document.getElementById('locPanel');
+  if (!poi) { panel.classList.remove('open'); return; }
+  const meta = CATS[poi.cat];
+  const pill = document.getElementById('locPill');
+  pill.textContent = poi.c; pill.style.background = meta.c; pill.style.color = meta.t;
+  document.getElementById('locCat').textContent = meta.full;
+  document.getElementById('locTitle').textContent = poi.n;
+  document.getElementById('locZone').textContent = '📍 ' + (poi.br && poi.br !== poi.z ? `${poi.br} · ${poi.z}` : poi.z);
+  document.getElementById('locDesc').textContent = poi.d;
+  const setBtn = document.getElementById('btnSetHere');
+  const isHere = state.origin && state.origin.id === poi.id;
+  setBtn.classList.toggle('active', Boolean(isHere));
+  setBtn.textContent = isHere ? '✓ Tu ubicación' : '📍 Estoy aquí';
+
+  const nearby = DATA.pois
+    .filter(p => p.id !== poi.id)
+    .map(p => ({ p, d: Math.hypot(p.pos[0] - poi.pos[0], p.pos[1] - poi.pos[1]) }))
+    .filter(x => x.d <= 24)
+    .sort((a, b) => a.d - b.d)
+    .slice(0, 4);
+  const nb = document.getElementById('nearbyBox');
+  if (nearby.length) {
+    nb.innerHTML = '<h3>Lugares cercanos</h3>' + nearby.map(({ p, d }) => {
+      const m = Math.max(5, Math.round(d * 3.55));
+      return `<button class="nearby-item" data-id="${p.id}"><span class="cat-dot" style="background:${CATS[p.cat].c}"></span><span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${p.n}</span><strong style="color:var(--text-muted);font-size:11px;">~${m} m</strong></button>`;
+    }).join('');
+    nb.querySelectorAll('.nearby-item').forEach(btn => btn.onclick = () => selectPoi(btn.dataset.id));
+  } else nb.innerHTML = '';
+  panel.classList.add('open');
+}
+
+function updateRoute() {
+  if (state.origin && state.destId && state.origin.id !== state.destId) {
+    const dest = poiById.get(state.destId);
+    state.route = dest ? computeRoute(state.origin, dest) : null;
+  } else {
+    state.route = null;
+  }
+  syncNavUI();
+}
+
+function frameRoute() {
+  if (!state.route) return;
+  let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
+  state.route.pts.forEach(([x, z]) => {
+    if (x < minX) minX = x; if (x > maxX) maxX = x;
+    if (z < minZ) minZ = z; if (z > maxZ) maxZ = z;
+  });
+  const span = Math.max(55, maxX - minX, maxZ - minZ);
+  state.goalCam = { tx: (minX + maxX) / 2, tz: (minZ + maxZ) / 2, yaw: state.cam.yaw, pitch: 0.36, dist: span * 1.45 + 32 };
+}
+
+function syncNavUI() {
+  const rKey = state.route ? `${state.route.originId}->${state.route.destId}` : null;
+  const open = state.navOpen || state.isPicking || Boolean(state.gpsMsg) || (rKey && state.minRouteKey !== rKey);
+  document.getElementById('navPanel').classList.toggle('open', Boolean(open));
+  document.getElementById('navLauncher').style.display = open ? 'none' : 'block';
+  document.getElementById('pickTip').classList.toggle('open', state.isPicking);
+  document.getElementById('btnPickMap').classList.toggle('active', state.isPicking);
+  document.getElementById('btnGpsNav').classList.toggle('active', state.gpsActive);
+  document.getElementById('btnGpsNav').textContent = state.gpsActive ? '📡 GPS activo' : '📡 GPS';
+  document.getElementById('btnGpsHud').classList.toggle('gps-active', state.gpsActive);
+  const topGps = document.getElementById('topBtnGps');
+  if (topGps) {
+    topGps.classList.toggle('gps-active', state.gpsActive);
+    topGps.textContent = state.gpsActive ? '📡 GPS activo' : '📡 GPS';
+  }
+  const gBan = document.getElementById('gpsBanner');
+  gBan.textContent = state.gpsMsg || '';
+  gBan.classList.toggle('open', Boolean(state.gpsMsg));
+  canvas.classList.toggle('picking', state.isPicking);
+
+  const lbl = document.getElementById('navLauncherTxt');
+  if (state.route) lbl.textContent = `Ruta: ${state.route.mins} min · ${state.route.destName}`;
+  else if (state.origin) lbl.textContent = `Ubicado en: ${state.origin.n}`;
+  else lbl.textContent = '¿Dónde estoy? / Trazar ruta';
+
+  const selO = document.getElementById('selOrigin');
+  if (state.origin && (state.origin.id.startsWith('custom-') || state.origin.id.startsWith('gps-'))) {
+    let opt = selO.querySelector('option[value="__custom__"]');
+    if (!opt) { opt = document.createElement('option'); opt.value = '__custom__'; selO.insertBefore(opt, selO.children[1]); }
+    opt.textContent = state.origin.n;
+    selO.value = '__custom__';
+  } else {
+    selO.value = state.origin ? state.origin.id : '';
+  }
+  document.getElementById('selDest').value = state.destId || '';
+
+  const rBox = document.getElementById('routeBox');
+  if (state.route) {
+    document.getElementById('rTime').textContent = `${state.route.mins} min`;
+    document.getElementById('rDist').textContent = `~${state.route.meters} m`;
+    document.getElementById('rSteps').innerHTML = state.route.steps.map(s => `<li>${s}</li>`).join('');
+    rBox.classList.add('open');
+  } else {
+    rBox.classList.remove('open');
+  }
+}
+
+// Populate Categories, Dropdowns, Presets, Legend
+const catStrip = document.getElementById('catStrip');
+function renderCats() {
+  catStrip.innerHTML = `<button class="cat-chip ${state.activeCat==='all'?'active':''}" data-cat="all">Todos (${DATA.pois.length})</button>` +
+    CAT_ORDER.map(k => {
+      const m = CATS[k], act = state.activeCat === k;
+      return `<button class="cat-chip ${act?'active':''}" data-cat="${k}" style="${act?`background:${m.c};border-color:${m.c};color:#fff;`:''}"><span class="cat-dot" style="background:${act?'#fff':m.c}"></span>${m.l}</button>`;
+    }).join('');
+  catStrip.querySelectorAll('.cat-chip').forEach(b => b.onclick = () => {
+    const c = b.dataset.cat;
+    state.activeCat = (c !== 'all' && state.activeCat === c) ? 'all' : c;
+    renderCats();
+  });
+}
+renderCats();
+
+const sorted = [...DATA.pois].sort((a, b) => a.n.localeCompare(b.n, 'es'));
+const optsHtml = sorted.map(p => `<option value="${p.id}">${p.c} — ${p.n}</option>`).join('');
+document.getElementById('selOrigin').innerHTML = '<option value="">Selecciona tu punto de partida...</option>' + optsHtml;
+document.getElementById('selDest').innerHTML = '<option value="">¿A dónde quieres ir?</option>' + optsHtml;
+
+document.getElementById('presetsBar').innerHTML = PRESETS.map(pr => `<button class="preset-btn" data-pid="${pr.id}">${pr.label}</button>`).join('');
+document.querySelectorAll('.preset-btn').forEach(b => b.onclick = () => {
+  const pr = PRESETS.find(x => x.id === b.dataset.pid);
+  if (pr) {
+    state.yawAnchor = pr.yaw;
+    document.querySelectorAll('.ori-btn').forEach(ob => ob.classList.toggle('mode-active', ob.dataset.deg === (pr.ori || 'gates')));
+    state.goalCam = { tx: pr.tx, tz: pr.tz, yaw: pr.yaw, pitch: pr.pitch, dist: pr.dist };
+  }
+});
+
+document.getElementById('legendGrid').innerHTML = CAT_ORDER.map(k => {
+  const m = CATS[k];
+  return `<div class="legend-item"><span class="swatch" style="background:${m.c}"></span><div><strong>${m.full}</strong><div style="color:var(--text-muted);font-size:11px;">${m.d}</div></div></div>`;
+}).join('');
+
+// Search Input
+const sIn = document.getElementById('searchInput'), sDrop = document.getElementById('searchDropdown'), sClr = document.getElementById('clearSearch');
+function updateSearchUI() {
+  state.search = sIn.value;
+  sClr.classList.toggle('show', sIn.value.length > 0);
+  const q = sIn.value.trim().toLowerCase();
+  if (!q) { sDrop.classList.remove('open'); return; }
+  const matches = DATA.pois.filter(p => p.c.toLowerCase() === q || p.n.toLowerCase().includes(q) || p.kw.some(k => k.includes(q))).slice(0, 10);
+  sDrop.innerHTML = matches.length ? matches.map(p => `<button class="drop-item" data-id="${p.id}"><span class="drop-code" style="background:${CATS[p.cat].c};color:#fff">${p.c}</span><span class="drop-info"><strong>${p.n}</strong><small>${CATS[p.cat].l} · ${p.z}</small></span></button>`).join('') : `<div style="padding:10px;font-size:12px;color:var(--text-muted);text-align:center;">Sin resultados para "${sIn.value}"</div>`;
+  sDrop.querySelectorAll('.drop-item').forEach(btn => btn.onmousedown = e => {
+    e.preventDefault(); selectPoi(btn.dataset.id); sDrop.classList.remove('open');
+  });
+  sDrop.classList.add('open');
+}
+sIn.addEventListener('input', updateSearchUI);
+sIn.addEventListener('focus', updateSearchUI);
+sIn.addEventListener('blur', () => setTimeout(() => sDrop.classList.remove('open'), 180));
+sClr.onclick = () => { sIn.value = ''; updateSearchUI(); sIn.focus(); };
+
+function stopGps() {
+  if (state.gpsWatchId !== null && navigator.geolocation) {
+    navigator.geolocation.clearWatch(state.gpsWatchId);
+    state.gpsWatchId = null;
+  }
+  state.gpsActive = false;
+}
+function toggleGps() {
+  if (state.gpsActive) { stopGps(); state.gpsMsg = ''; syncNavUI(); return; }
+  if (!navigator.geolocation) {
+    state.gpsMsg = 'Tu navegador no soporta GPS. Usa "Marcar" para elegir tu ubicación en el mapa.';
+    syncNavUI(); return;
+  }
+  state.gpsActive = true;
+  state.gpsMsg = 'Buscando señal GPS real...';
+  state.navOpen = true;
+  syncNavUI();
+  let firstFix = true;
+  state.gpsWatchId = navigator.geolocation.watchPosition(
+    pos => {
+      const { latitude, longitude, accuracy } = pos.coords;
+      const mapped = gpsToCampusXZ(latitude, longitude);
+      const acc = Math.round(accuracy);
+      if (mapped.inside) {
+        const nn = nearestNode(mapped.x, mapped.z);
+        state.origin = {
+          id: 'gps-live',
+          n: nn.landmark ? `GPS (±${acc} m) · Cerca de ${nn.landmark}` : `GPS real (±${acc} m)`,
+          pos: [mapped.x, mapped.z]
+        };
+        state.gpsMsg = `GPS conectado (±${acc} m): ubicado en Ciudad Universitaria.`;
+        updateRoute();
+        if (firstFix) { firstFix = false; focusPoint(mapped.x, mapped.z, 86); }
+      } else {
+        const km = (haversineMeters(latitude, longitude, 20.694, -103.419) / 1000).toFixed(1);
+        const g1 = poiById.get('gate-1'), g2 = poiById.get('gate-2');
+        const d1 = Math.hypot(mapped.x - g1.pos[0], mapped.z - g1.pos[1]);
+        const d2 = Math.hypot(mapped.x - g2.pos[0], mapped.z - g2.pos[1]);
+        const ng = d1 <= d2 ? g1 : g2;
+        state.origin = { id: ng.id, n: ng.n, pos: ng.pos };
+        state.gpsMsg = `Tu GPS está a ~${km} km de CU UAG (fuera del campus). Punto sugerido: ${ng.c} — ${ng.n}.`;
+        updateRoute();
+        if (firstFix) { firstFix = false; focusPoint(ng.pos[0], ng.pos[1], 110); }
+      }
+    },
+    err => {
+      stopGps();
+      state.gpsMsg = err.code === 1
+        ? 'Permiso de ubicación denegado. Habilítalo en tu navegador o usa "Marcar" en el mapa.'
+        : 'No se pudo obtener señal GPS en este dispositivo. Usa "Marcar" en el mapa.';
+      syncNavUI();
+    },
+    { enableHighAccuracy: true, maximumAge: 5000, timeout: 12000 }
+  );
+}
+
+// Buttons
+document.getElementById('closeLoc').onclick = () => { state.selectedId = null; renderLocationPanel(null); };
+document.getElementById('btnFocusHere').onclick = () => { const p = poiById.get(state.selectedId); if (p) focusPoint(p.pos[0], p.pos[1], 72); };
+document.getElementById('btnSetHere').onclick = () => {
+  stopGps(); state.gpsMsg = '';
+  const p = poiById.get(state.selectedId); if (!p) return;
+  state.origin = { id: p.id, n: p.n, pos: p.pos };
+  renderLocationPanel(p); updateRoute();
+};
+document.getElementById('btnNavHere').onclick = () => {
+  const p = poiById.get(state.selectedId); if (!p) return;
+  state.destId = p.id;
+  if (!state.origin) {
+    const g1 = poiById.get('gate-1');
+    state.origin = { id: g1.id, n: g1.n, pos: g1.pos };
+  }
+  state.minRouteKey = null; state.navOpen = true;
+  updateRoute(); frameRoute();
+};
+document.getElementById('btnOpenNav').onclick = () => { state.navOpen = true; state.minRouteKey = null; syncNavUI(); };
+document.getElementById('btnMinNav').onclick = () => {
+  state.navOpen = false; state.isPicking = false;
+  if (state.route) state.minRouteKey = `${state.route.originId}->${state.route.destId}`;
+  syncNavUI();
+};
+document.getElementById('btnPickMap').onclick = () => { state.isPicking = !state.isPicking; syncNavUI(); };
+document.getElementById('btnGpsNav').onclick = toggleGps;
+document.getElementById('btnGpsHud').onclick = toggleGps;
+document.getElementById('selOrigin').onchange = e => {
+  stopGps(); state.gpsMsg = '';
+  const p = poiById.get(e.target.value); if (!p) return;
+  state.origin = { id: p.id, n: p.n, pos: p.pos };
+  updateRoute(); if (state.route) frameRoute(); else focusPoint(p.pos[0], p.pos[1], 88);
+};
+document.getElementById('selDest').onchange = e => {
+  const p = poiById.get(e.target.value); if (!p) return;
+  state.destId = p.id; state.selectedId = p.id; renderLocationPanel(p);
+  updateRoute(); if (state.route) frameRoute(); else focusPoint(p.pos[0], p.pos[1], 82);
+};
+document.getElementById('btnSwap').onclick = () => {
+  if (!state.origin || !state.destId || state.origin.id.startsWith('custom-') || state.origin.id.startsWith('gps-')) return;
+  const oldO = state.origin.id, oldD = poiById.get(state.destId);
+  state.origin = { id: oldD.id, n: oldD.n, pos: oldD.pos };
+  state.destId = oldO; updateRoute();
+};
+document.getElementById('btnFrameRoute').onclick = frameRoute;
+document.getElementById('btnClearRoute').onclick = () => { state.destId = null; state.minRouteKey = null; updateRoute(); };
+document.getElementById('btnZoomIn').onclick = () => { state.goalCam = { ...state.cam, dist: Math.max(42, state.cam.dist * 0.78) }; };
+document.getElementById('btnZoomOut').onclick = () => { state.goalCam = { ...state.cam, dist: Math.min(340, state.cam.dist * 1.26) }; };
+function setOrientation(key, instant = false) {
+  const cfgMap = {
+    '0':        { tx: 0, tz: -6, yaw: 0, pitch: 0.36, dist: 235 },
+    '90':       { tx: 0, tz: -4, yaw: Math.PI / 2, pitch: 0.38, dist: 245 },
+    '180':      { tx: 0, tz: -6, yaw: Math.PI, pitch: 0.36, dist: 235 },
+    gates:      { tx: 4, tz: -6, yaw: -1.3661, pitch: 0.34, dist: 235 }
+  };
+  const k = cfgMap[String(key)] ? String(key) : '0';
+  const target = { ...cfgMap[k] };
+  state.yawAnchor = target.yaw;
+  document.querySelectorAll('.ori-btn').forEach(b => b.classList.toggle('mode-active', b.dataset.deg === k));
+  try { localStorage.setItem('uag_ori_v6', k); } catch (_) {}
+  if (instant) { state.cam = target; state.goalCam = null; }
+  else state.goalCam = target;
+}
+document.querySelectorAll('.ori-btn').forEach(b => {
+  b.onclick = () => setOrientation(b.dataset.deg);
+});
+try {
+  const savedOri = localStorage.getItem('uag_ori_v6');
+  if (savedOri && ['0','90','180','gates'].includes(savedOri)) setOrientation(savedOri, true);
+} catch (_) {}
+document.getElementById('btnReset').onclick = () => setOrientation('0');
+document.getElementById('btnCompass').onclick = () => {
+  state.yawAnchor = 0;
+  document.querySelectorAll('.ori-btn').forEach(b => b.classList.toggle('mode-active', b.dataset.deg === '0'));
+  state.goalCam = { ...state.cam, yaw: 0, pitch: 0.36 };
+};
+document.getElementById('topBtnGps').onclick = toggleGps;
+function setDragMode(mode) {
+  state.dragMode = mode;
+  document.getElementById('btnModePan').classList.toggle('mode-active', mode === 'pan');
+  document.getElementById('btnModeRot').classList.toggle('mode-active', mode === 'rotate');
+  document.getElementById('topBtnPan').classList.toggle('mode-active', mode === 'pan');
+  document.getElementById('topBtnRot').classList.toggle('mode-active', mode === 'rotate');
+}
+document.getElementById('btnModePan').onclick = () => setDragMode('pan');
+document.getElementById('topBtnPan').onclick = () => setDragMode('pan');
+document.getElementById('btnModeRot').onclick = () => setDragMode('rotate');
+document.getElementById('topBtnRot').onclick = () => setDragMode('rotate');
+document.getElementById('btnTogglePins').onclick = e => { state.showAllPins = !state.showAllPins; e.currentTarget.classList.toggle('active', state.showAllPins); };
+document.getElementById('btnHelp').onclick = () => document.getElementById('legendModal').classList.add('open');
+document.getElementById('btnCloseHelp').onclick = () => document.getElementById('legendModal').classList.remove('open');
+document.getElementById('legendModal').onclick = e => { if (e.target.id === 'legendModal') e.currentTarget.classList.remove('open'); };
+
+// ====== Mouse & Touch Pan-First / Orbit / Pick ======
+let drag = null, moved = 0;
+function hitTest(x, y) {
+  for (let i = pinHitboxes.length - 1; i >= 0; i--) {
+    const h = pinHitboxes[i];
+    if (x >= h.minX && x <= h.maxX && y >= h.minY && y <= h.maxY) return h.poiId;
+  }
+  for (let i = bldHitboxes.length - 1; i >= 0; i--) {
+    const h = bldHitboxes[i];
+    if (x >= h.minX && x <= h.maxX && y >= h.minY && y <= h.maxY) return h.poiId;
+  }
+  return null;
+}
+
+canvas.addEventListener('pointerdown', e => {
+  state.goalCam = null;
+  const wantsRot = state.dragMode === 'rotate' ? !(e.button === 2 || e.shiftKey) : (e.button === 2 || e.shiftKey);
+  drag = { x: e.clientX, y: e.clientY, rotate: wantsRot };
+  moved = 0;
+  canvas.setPointerCapture(e.pointerId);
+});
+canvas.addEventListener('contextmenu', e => e.preventDefault());
+canvas.addEventListener('pointermove', e => {
+  const rect = canvas.getBoundingClientRect();
+  const px = e.clientX - rect.left, py = e.clientY - rect.top;
+  if (!drag) {
+    state.hoveredId = state.isPicking ? null : hitTest(px, py);
+    canvas.style.cursor = state.isPicking ? 'crosshair' : state.hoveredId ? 'pointer' : 'grab';
+    return;
+  }
+  const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+  moved += Math.hypot(dx, dy);
+  drag.x = e.clientX; drag.y = e.clientY;
+  if (!drag.rotate) {
+    const fovScale = Math.min(W, H) * 1.15;
+    const worldPerPx = state.cam.dist / fovScale;
+    const sinP = Math.max(0.18, Math.sin(state.cam.pitch));
+    const wxDx = dx * worldPerPx;
+    const wxDy = (dy * worldPerPx) / sinP;
+    const cy = Math.cos(state.cam.yaw), sy = Math.sin(state.cam.yaw);
+    state.cam.tx = Math.max(-105, Math.min(105, state.cam.tx - wxDx * cy + wxDy * sy));
+    state.cam.tz = Math.max(-95, Math.min(95, state.cam.tz + wxDx * sy + wxDy * cy));
+  } else {
+    const nextYaw = state.cam.yaw - dx * 0.0065;
+    state.cam.yaw = Math.atan2(Math.sin(nextYaw), Math.cos(nextYaw));
+    state.cam.pitch = Math.max(0.14, Math.min(1.38, state.cam.pitch + dy * 0.0055));
+  }
+});
+canvas.addEventListener('pointerup', e => {
+  if (!drag) return;
+  const wasClick = moved < 6;
+  drag = null;
+  if (!wasClick) return;
+  const rect = canvas.getBoundingClientRect();
+  const px = e.clientX - rect.left, py = e.clientY - rect.top;
+  if (state.isPicking) {
+    const g = unprojectGround(px, py);
+    if (g) {
+      stopGps(); state.gpsMsg = '';
+      const nn = nearestNode(g[0], g[1]);
+      state.origin = { id: 'custom-' + Date.now(), n: nn.landmark ? `Cerca de ${nn.landmark}` : 'Punto en mapa', pos: g };
+      state.isPicking = false;
+      updateRoute();
+    }
+    return;
+  }
+  const hit = hitTest(px, py);
+  if (hit) selectPoi(hit);
+});
+canvas.addEventListener('wheel', e => {
+  e.preventDefault();
+  state.goalCam = null;
+  state.cam.dist = Math.max(40, Math.min(350, state.cam.dist * (1 + Math.sign(e.deltaY) * 0.1)));
+}, { passive: false });
+</script>
+</body>
+</html>
