@@ -69,7 +69,7 @@ export class CampusMap3D {
     this.scene.background = new THREE.Color('#DCE9F5');
     this.scene.fog = new THREE.Fog('#DCE9F5', 220, 480);
 
-    this.camera = new THREE.PerspectiveCamera(44, this.width / this.height, 4, 650);
+    this.camera = new THREE.PerspectiveCamera(44, this.width / this.height, 2.5, 560);
     this.camera.position.set(0, 126, 178);
 
     this.renderer = new THREE.WebGLRenderer({
@@ -106,7 +106,7 @@ export class CampusMap3D {
     this.state = {
       selectedId: null,
       highlightFloor: null, // { poiId, floorIdx }
-      activeCat: 'all',
+      activeCat: 'edificios',
       search: '',
       showAllPins: false,
       isPicking: false,
@@ -175,13 +175,13 @@ export class CampusMap3D {
       groundGeom,
       new THREE.MeshLambertMaterial({ color: '#D3DBCD' })
     );
-    ground.position.y = -0.25;
+    ground.position.y = -0.60;
     ground.receiveShadow = true;
     this.scene.add(ground);
 
     // Retícula urbana sutil
     const grid = new THREE.GridHelper(560, 28, '#B6C1AE', '#C4CEBC');
-    grid.position.y = -0.2;
+    grid.position.y = -0.54;
     this.scene.add(grid);
 
     // Manzanas urbanas circundantes (Lomas del Valle, Bosque del Encino, Parque Eca Do Queirós)
@@ -196,14 +196,14 @@ export class CampusMap3D {
       [[-12, -35], [-125, -20], [-135, -120], [-15, -135]]
     ];
     blocks.forEach((pts, i) => {
-      this.scene.add(createPolygonMesh(pts, i % 2 === 0 ? '#CBD4C3' : '#C5CEBF', -0.18));
+      this.scene.add(createPolygonMesh(pts, i % 2 === 0 ? '#CBD4C3' : '#C5CEBF', -0.42));
     });
 
     // Avenida Patria (Borde Este) y Circuito Universitario
-    this.scene.add(createPolygonMesh([[124, 245], [110, 245], [94, 88], [112, 88]], '#9BA2AA', -0.09));
-    this.scene.add(createPolygonMesh([[94, -85], [76, -85], [52, -245], [70, -245]], '#9BA2AA', -0.09));
-    this.scene.add(createPolygonMesh([[108, 12], [205, 6], [205, -8], [106, -4]], '#A4AAB2', -0.09));
-    this.scene.add(createPolygonMesh(AV_PATRIA_ROAD, '#A6ACB3', -0.06, { offset: -1 }));
+    this.scene.add(createPolygonMesh([[124, 245], [110, 245], [94, 88], [112, 88]], '#9BA2AA', -0.28));
+    this.scene.add(createPolygonMesh([[94, -85], [76, -85], [52, -245], [70, -245]], '#9BA2AA', -0.27));
+    this.scene.add(createPolygonMesh([[108, 12], [205, 6], [205, -8], [106, -4]], '#A4AAB2', -0.26));
+    this.scene.add(createPolygonMesh(AV_PATRIA_ROAD, '#A6ACB3', -0.18));
 
     // Líneas viales centrales de Av. Patria
     const roadDashPts = [
@@ -214,8 +214,8 @@ export class CampusMap3D {
     ];
     roadDashPts.forEach(([a, b]) => {
       const g = new THREE.BufferGeometry().setFromPoints([
-        new THREE.Vector3(a[0], -0.03, a[1]),
-        new THREE.Vector3(b[0], -0.03, b[1])
+        new THREE.Vector3(a[0], -0.13, a[1]),
+        new THREE.Vector3(b[0], -0.13, b[1])
       ]);
       const line = new THREE.Line(
         g,
@@ -227,22 +227,22 @@ export class CampusMap3D {
   }
 
   buildCampusGrounds() {
-    // Base verde del campus
-    const campus = createPolygonMesh(CAMPUS_PERIMETER, '#6F933A', 0, { offset: -1 });
+    // Base verde del campus sin polygonOffset negativo para evitar parpadeos al hacer zoom
+    const campus = createPolygonMesh(CAMPUS_PERIMETER, '#6F933A', 0);
     this.scene.add(campus);
-    this.scene.add(createLineLoop(CAMPUS_PERIMETER, '#537028', 0.03));
+    this.scene.add(createLineLoop(CAMPUS_PERIMETER, '#537028', 0.04));
 
-    // Plazas y explanadas pavimentadas
-    PLAZA_ZONES.forEach(poly => {
-      this.scene.add(createPolygonMesh(poly, '#E2DDD4', 0.025, { offset: -2 }));
+    // Plazas y explanadas pavimentadas (escalonadas en Y para evitar Z-fighting entre zonas)
+    PLAZA_ZONES.forEach((poly, idx) => {
+      this.scene.add(createPolygonMesh(poly, '#DDD7CC', 0.08 + idx * 0.025));
     });
 
     // Plaza de las Banderas (círculo cívico + 3 astas bandera)
     const plazaDisk = new THREE.Mesh(
-      new THREE.CylinderGeometry(5.6, 5.8, 0.14, 32),
+      new THREE.CylinderGeometry(5.6, 5.8, 0.16, 32),
       new THREE.MeshLambertMaterial({ color: '#CFC8BC' })
     );
-    plazaDisk.position.set(-23.0, 0.07, 38.5);
+    plazaDisk.position.set(-23.0, 0.16, 38.5);
     plazaDisk.receiveShadow = true;
     this.scene.add(plazaDisk);
 
@@ -251,7 +251,7 @@ export class CampusMap3D {
       new THREE.MeshBasicMaterial({ color: '#6E1322', side: THREE.DoubleSide })
     );
     plazaRing.rotation.x = -Math.PI / 2;
-    plazaRing.position.set(-23.0, 0.15, 38.5);
+    plazaRing.position.set(-23.0, 0.255, 38.5);
     this.scene.add(plazaRing);
 
     const poleMat = new THREE.MeshStandardMaterial({ color: '#E5E7EB', metalness: 0.6, roughness: 0.3 });
@@ -273,25 +273,57 @@ export class CampusMap3D {
 
     // Espejo de agua al sur de Biblioteca Central
     const pool = new THREE.Mesh(
-      new THREE.BoxGeometry(12.2, 0.14, 2.2),
+      new THREE.BoxGeometry(12.2, 0.18, 2.2),
       new THREE.MeshStandardMaterial({ color: '#1A9ED8', roughness: 0.2, metalness: 0.15 })
     );
-    pool.position.set(-10.5, 0.07, 55.2);
+    pool.position.set(-10.5, 0.18, 55.2);
     this.scene.add(pool);
 
-    // Andadores peatonales principales
+    // Andadores peatonales exteriores (tonos suaves que rodean edificios sin atravesarlos)
+    const isBlockedSegment = (ax, az, bx, bz) => {
+      for (const b of DATA.buildings) {
+        for (const v of b.volumes) {
+          const pad = 0.85;
+          const minX = v.cx - v.width / 2 - pad;
+          const maxX = v.cx + v.width / 2 + pad;
+          const minZ = v.cz - v.depth / 2 - pad;
+          const maxZ = v.cz + v.depth / 2 + pad;
+          for (let i = 1; i <= 9; i++) {
+            const t = i / 10;
+            const px = ax + (bx - ax) * t;
+            const pz = az + (bz - az) * t;
+            if (px >= minX && px <= maxX && pz >= minZ && pz <= maxZ) return true;
+          }
+        }
+      }
+      for (const sp of DATA.sports) {
+        const minX = sp.cx - sp.width / 2 - 0.5;
+        const maxX = sp.cx + sp.width / 2 + 0.5;
+        const minZ = sp.cz - sp.depth / 2 - 0.5;
+        const maxZ = sp.cz + sp.depth / 2 + 0.5;
+        for (let i = 2; i <= 8; i++) {
+          const t = i / 10;
+          const px = ax + (bx - ax) * t;
+          const pz = az + (bz - az) * t;
+          if (px >= minX && px <= maxX && pz >= minZ && pz <= maxZ) return true;
+        }
+      }
+      return false;
+    };
+
     const nodeMap = new Map(DATA.nodes.map(n => [n.id, n]));
-    const walkMat = new THREE.MeshLambertMaterial({ color: '#EBE6DC' });
-    DATA.edges.forEach(ed => {
+    const walkMat = new THREE.MeshLambertMaterial({ color: '#C8C2B6' });
+    DATA.edges.forEach((ed, idx) => {
       if (ed.from === 'n-p1-ext' || ed.to === 'n-p1-ext') return;
       const a = nodeMap.get(ed.from);
       const b = nodeMap.get(ed.to);
       if (!a || !b) return;
       const len = Math.hypot(a.x - b.x, a.z - b.z);
       if (len > 48 || len < 0.5) return;
-      const geom = new THREE.BoxGeometry(1.15, 0.04, len);
+      if (isBlockedSegment(a.x, a.z, b.x, b.z)) return;
+      const geom = new THREE.BoxGeometry(0.85, 0.04, len);
       const seg = new THREE.Mesh(geom, walkMat);
-      seg.position.set((a.x + b.x) / 2, 0.025, (a.z + b.z) / 2);
+      seg.position.set((a.x + b.x) / 2, 0.035 + (idx % 3) * 0.004, (a.z + b.z) / 2);
       seg.rotation.y = Math.atan2(a.x - b.x, a.z - b.z);
       seg.receiveShadow = true;
       this.scene.add(seg);
@@ -452,10 +484,10 @@ export class CampusMap3D {
           grp.add(glass);
         } else if (sp.kind === 'baseball') {
           const diamond = new THREE.Mesh(
-            new THREE.BoxGeometry(sp.width * 0.38, 0.16, sp.depth * 0.38),
+            new THREE.BoxGeometry(sp.width * 0.38, 0.08, sp.depth * 0.38),
             new THREE.MeshLambertMaterial({ color: '#C29B74' })
           );
-          diamond.position.set(0, 0.08, sp.depth * 0.15);
+          diamond.position.set(0, 0.32, sp.depth * 0.15);
           diamond.rotation.y = Math.PI / 4;
           grp.add(diamond);
         }
@@ -466,14 +498,14 @@ export class CampusMap3D {
   }
 
   buildParkingLots() {
-    DATA.parking.forEach(pk => {
+    DATA.parking.forEach((pk, idx) => {
       const grp = new THREE.Group();
       grp.position.set(pk.cx, 0, pk.cz);
       grp.rotation.y = pk.rotationY || 0;
 
       const mat = new THREE.MeshLambertMaterial({ color: '#AFB5BC' });
-      const pad = new THREE.Mesh(new THREE.BoxGeometry(pk.width, 0.1, pk.depth), mat);
-      pad.position.y = 0.05;
+      const pad = new THREE.Mesh(new THREE.BoxGeometry(pk.width, 0.16, pk.depth), mat);
+      pad.position.y = 0.09 + (idx % 2) * 0.005;
       pad.receiveShadow = true;
       pad.userData.poiId = pk.poiId;
       grp.add(pad);
@@ -487,7 +519,7 @@ export class CampusMap3D {
           new THREE.BoxGeometry(0.14, 0.02, pk.depth * 0.72),
           new THREE.MeshBasicMaterial({ color: '#ECEFF2' })
         );
-        stripe.position.set(lx, 0.11, 0);
+        stripe.position.set(lx, 0.185, 0);
         grp.add(stripe);
       }
 
@@ -503,20 +535,22 @@ export class CampusMap3D {
       const numFloors = b.floors || 2;
       const isMain = b.id.startsWith('bld-') || b.id === 'rectoria' || b.id === 'biblioteca' || b.id === 'annex-posgrados';
 
-      b.volumes.forEach(v => {
+      b.volumes.forEach((v, vIdx) => {
         const volGrp = new THREE.Group();
         volGrp.position.set(v.cx, 0, v.cz);
         volGrp.rotation.y = v.rotationY || 0;
 
-        const vh = v.height * (isMain ? 1.06 : 1.0);
+        // Desfase mínimo por ala para impedir caras coplanares (Z-fighting) en edificios en L/U
+        const vBias = vIdx * 0.03;
+        const vh = v.height * (isMain ? 1.06 : 1.0) + vBias;
 
         // Zócalo / Basamento de piedra cantera
-        const plinthH = 0.42;
+        const plinthH = 0.42 + vIdx * 0.012;
         const plinth = new THREE.Mesh(
-          new THREE.BoxGeometry(v.width + 0.16, plinthH, v.depth + 0.16),
+          new THREE.BoxGeometry(v.width + 0.20, plinthH, v.depth + 0.20),
           new THREE.MeshLambertMaterial({ color: '#D6CFC2' })
         );
-        plinth.position.y = plinthH / 2;
+        plinth.position.y = plinthH / 2 + 0.04;
         plinth.castShadow = true;
         plinth.receiveShadow = true;
         plinth.userData.poiId = b.poiId;
@@ -547,9 +581,9 @@ export class CampusMap3D {
 
           for (let f = 0; f < numFloors; f++) {
             const fy = f * floorH;
-            // Ventana panorámica continua
+            // Ventana panorámica continua con holgura suficiente respecto al muro
             const winBand = new THREE.Mesh(
-              new THREE.BoxGeometry(v.width + 0.08, floorH * 0.44, v.depth + 0.08),
+              new THREE.BoxGeometry(v.width + 0.14, floorH * 0.44, v.depth + 0.14),
               glassMat
             );
             winBand.position.y = fy + floorH * 0.56;
@@ -559,7 +593,7 @@ export class CampusMap3D {
             // Losa divisoria de piso
             if (f > 0) {
               const slab = new THREE.Mesh(
-                new THREE.BoxGeometry(v.width + 0.14, 0.14, v.depth + 0.14),
+                new THREE.BoxGeometry(v.width + 0.22, 0.14, v.depth + 0.22),
                 slabMat
               );
               slab.position.y = fy;
@@ -574,7 +608,7 @@ export class CampusMap3D {
               depthWrite: false
             });
             const hlMesh = new THREE.Mesh(
-              new THREE.BoxGeometry(v.width + 0.36, floorH * 0.86, v.depth + 0.36),
+              new THREE.BoxGeometry(v.width + 0.42, floorH * 0.86, v.depth + 0.42),
               hlMat
             );
             hlMesh.position.y = fy + floorH * 0.5;
@@ -586,7 +620,7 @@ export class CampusMap3D {
 
         // Cornisa superior
         const cornice = new THREE.Mesh(
-          new THREE.BoxGeometry(v.width + 0.48, 0.26, v.depth + 0.48),
+          new THREE.BoxGeometry(v.width + 0.48, 0.22, v.depth + 0.48),
           new THREE.MeshLambertMaterial({ color: '#E8E2D4' })
         );
         cornice.position.y = vh + 0.05;
@@ -601,10 +635,10 @@ export class CampusMap3D {
           metalness: v.hasSkylight ? 0.35 : 0.05
         });
         const roof = new THREE.Mesh(
-          new THREE.BoxGeometry(v.width + 0.16, 0.24, v.depth + 0.16),
+          new THREE.BoxGeometry(v.width + 0.18, 0.20, v.depth + 0.18),
           roofMat
         );
-        roof.position.y = vh + 0.22;
+        roof.position.y = vh + 0.26;
         roof.castShadow = true;
         roof.receiveShadow = true;
         roof.userData.poiId = b.poiId;
@@ -616,10 +650,10 @@ export class CampusMap3D {
         // Detalle guinda en pretil para edificios académicos principales
         if (isMain && !v.hasSkylight && v.width > 4 && v.depth > 3.2) {
           const inset = new THREE.Mesh(
-            new THREE.BoxGeometry(v.width * 0.78, 0.16, v.depth * 0.76),
+            new THREE.BoxGeometry(v.width * 0.78, 0.12, v.depth * 0.76),
             new THREE.MeshLambertMaterial({ color: '#6E1322' })
           );
-          inset.position.y = vh + 0.36;
+          inset.position.y = vh + 0.42;
           inset.userData.poiId = b.poiId;
           volGrp.add(inset);
         }
@@ -954,12 +988,14 @@ export class CampusMap3D {
   getFilteredPois() {
     const q = (this.state.search || '').trim().toLowerCase();
     return DATA.pois.filter(p => {
-      if (this.state.activeCat === 'aspirantes') {
-        if (!p.asp) return false;
-      } else if (this.state.activeCat !== 'all' && p.cat !== this.state.activeCat) {
-        return false;
+      if (!q) {
+        if (this.state.activeCat === 'aspirantes') {
+          if (!p.asp) return false;
+        } else if (this.state.activeCat !== 'all' && p.cat !== this.state.activeCat) {
+          return false;
+        }
+        return true;
       }
-      if (!q) return true;
       return (
         p.c.toLowerCase() === q ||
         p.n.toLowerCase().includes(q) ||

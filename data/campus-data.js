@@ -724,15 +724,15 @@ export const DATA = {
     { id: 'sp-futbol-5', poiId: 'soccer-5', kind: 'soccer', label: 'Cancha 5', cx: 35, cz: 17.5, width: 15.5, depth: 20.5 },
     { id: 'sp-basquet-1', poiId: 'poi-59', kind: 'basketball', label: 'Basquetbol', cx: 75.5, cz: 6.5, width: 5.2, depth: 8.5 },
     { id: 'sp-basquet-2', poiId: 'poi-59', kind: 'basketball', label: 'Basquetbol', cx: 69.5, cz: 7.2, width: 5.2, depth: 8.5 },
-    { id: 'sp-crossfit', poiId: 'poi-58', kind: 'crossfit', label: 'Crossfit', cx: 53, cz: 4.5, width: 6.5, depth: 6.5 },
-    { id: 'sp-fronton', poiId: 'poi-55', kind: 'padel', label: 'Pádel / Frontón', cx: 51, cz: -2.5, width: 7.2, depth: 6.0 },
-    { id: 'sp-tenis', poiId: 'poi-56', kind: 'tennis', label: '7 Canchas Tenis', cx: 37, cz: -8.5, width: 22, depth: 17 },
-    { id: 'sp-futbol-rapido', poiId: 'poi-60', kind: 'basketball', label: 'Futbol Rápido', cx: 59.5, cz: -15, width: 11.5, depth: 14.5 },
-    { id: 'sp-beisbol', poiId: 'poi-60', kind: 'baseball', label: 'Béisbol', cx: 71.5, cz: -10.5, width: 18, depth: 18, rotationY: -0.75 },
-    { id: 'sp-voleibol', poiId: 'poi-61', kind: 'volleyball', label: 'Voleibol Playa', cx: 49, cz: -17.5, width: 9, depth: 6 },
+    { id: 'sp-crossfit', poiId: 'poi-58', kind: 'crossfit', label: 'Crossfit', cx: 53, cz: 3.6, width: 6.4, depth: 5.6 },
+    { id: 'sp-fronton', poiId: 'poi-55', kind: 'padel', label: 'Pádel / Frontón', cx: 52.0, cz: -2.2, width: 6.8, depth: 5.6 },
+    { id: 'sp-tenis', poiId: 'poi-56', kind: 'tennis', label: '7 Canchas Tenis', cx: 35.5, cz: -8.0, width: 20.5, depth: 16.0 },
+    { id: 'sp-futbol-rapido', poiId: 'poi-60', kind: 'basketball', label: 'Futbol Rápido', cx: 59.5, cz: -14.2, width: 10.0, depth: 10.8 },
+    { id: 'sp-beisbol', poiId: 'poi-60', kind: 'baseball', label: 'Béisbol', cx: 75.5, cz: -9.8, width: 14.2, depth: 14.2, rotationY: -0.75 },
+    { id: 'sp-voleibol', poiId: 'poi-61', kind: 'volleyball', label: 'Voleibol Playa', cx: 49.2, cz: -19.8, width: 8.2, depth: 5.4 },
     { id: 'sp-alberca', poiId: 'poi-64', kind: 'pool', label: 'Alberca Olímpica', cx: 52.5, cz: -29.5, width: 10.5, depth: 13.5 },
     { id: 'sp-americano', poiId: 'poi-62', kind: 'american_football', label: 'Estadio 23 de Octubre', cx: 76.5, cz: -43, width: 17, depth: 27.5, rotationY: 0.22 },
-    { id: 'sp-softbol', poiId: 'poi-63', kind: 'baseball', label: 'Softbol', cx: 70.5, cz: -66, width: 19, depth: 19, rotationY: 0.28 }
+    { id: 'sp-softbol', poiId: 'poi-63', kind: 'baseball', label: 'Softbol', cx: 70.0, cz: -68.0, width: 17.0, depth: 17.0, rotationY: 0.28 }
   ],
 
   parking: [

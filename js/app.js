@@ -129,7 +129,7 @@ function computeRoute(origin, dest, targetAula = null) {
 // Estado global de UI
 const appState = {
   dragMode: 'pan',
-  activeCat: 'all',
+  activeCat: 'edificios',
   search: '',
   selectedId: null,
   selectedTab: 'info', // 'info' | 'floors' | 'nearby'
@@ -532,8 +532,11 @@ function renderCats() {
   catStrip.querySelectorAll('.cat-chip').forEach(b => {
     b.onclick = () => {
       const c = b.dataset.cat;
-      appState.activeCat = c !== 'all' && appState.activeCat === c ? 'all' : c;
-      map3d.setState({ activeCat: appState.activeCat });
+      appState.activeCat = c !== 'edificios' && appState.activeCat === c ? 'edificios' : c;
+      appState.showAllPins = appState.activeCat === 'all';
+      const pinsBtn = document.getElementById('btnTogglePins');
+      if (pinsBtn) pinsBtn.classList.toggle('active', appState.showAllPins);
+      map3d.setState({ activeCat: appState.activeCat, showAllPins: appState.showAllPins });
       if (c === 'aspirantes' && appState.activeCat === 'aspirantes') {
         goToTourStep(0);
       }
@@ -954,9 +957,12 @@ document.getElementById('btnCompass').onclick = () => {
 };
 
 document.getElementById('btnTogglePins').onclick = e => {
-  appState.showAllPins = !appState.showAllPins;
-  e.currentTarget.classList.toggle('active', appState.showAllPins);
-  map3d.setState({ showAllPins: appState.showAllPins });
+  const nextAll = appState.activeCat !== 'all';
+  appState.activeCat = nextAll ? 'all' : 'edificios';
+  appState.showAllPins = nextAll;
+  e.currentTarget.classList.toggle('active', nextAll);
+  map3d.setState({ activeCat: appState.activeCat, showAllPins: nextAll });
+  renderCats();
 };
 
 document.getElementById('btnHelp').onclick = () => document.getElementById('legendModal').classList.add('open');
