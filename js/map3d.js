@@ -69,7 +69,7 @@ export class CampusMap3D {
     this.scene.background = new THREE.Color('#DCE9F5');
     this.scene.fog = new THREE.Fog('#DCE9F5', 220, 480);
 
-    this.camera = new THREE.PerspectiveCamera(44, this.width / this.height, 1, 900);
+    this.camera = new THREE.PerspectiveCamera(44, this.width / this.height, 4, 650);
     this.camera.position.set(0, 126, 178);
 
     this.renderer = new THREE.WebGLRenderer({
@@ -305,85 +305,103 @@ export class CampusMap3D {
       grp.rotation.y = sp.rotationY || 0;
 
       if (sp.kind === 'track') {
-        // Estadio 3 de Marzo / Coliseo GNP Seguros en 3D con gradas y torres de iluminación
-        const outerStand = new THREE.Mesh(
-          new THREE.BoxGeometry(sp.width, 2.4, sp.depth),
-          new THREE.MeshLambertMaterial({ color: '#782128' })
+        // Estadio 3 de Marzo / Coliseo GNP Seguros en 3D con tribunas perimetrales abiertas al centro
+        const baseDeck = new THREE.Mesh(
+          new THREE.BoxGeometry(sp.width, 0.36, sp.depth),
+          new THREE.MeshLambertMaterial({ color: '#6E1322' })
         );
-        outerStand.position.y = 1.2;
-        outerStand.castShadow = true;
-        outerStand.receiveShadow = true;
-        outerStand.userData.poiId = sp.poiId;
-        grp.add(outerStand);
-        this.pickableMeshes.push(outerStand);
+        baseDeck.position.y = 0.18;
+        baseDeck.receiveShadow = true;
+        baseDeck.userData.poiId = sp.poiId;
+        grp.add(baseDeck);
+        this.pickableMeshes.push(baseDeck);
 
-        const rim = new THREE.Mesh(
-          new THREE.BoxGeometry(sp.width * 0.94, 0.4, sp.depth * 0.94),
-          new THREE.MeshLambertMaterial({ color: '#D7D2CA' })
-        );
-        rim.position.y = 2.45;
-        grp.add(rim);
+        // 4 Tribunas perimetrales (Oeste, Este, Norte, Sur) dejando el campo abierto arriba
+        const standMat = new THREE.MeshLambertMaterial({ color: '#782128' });
+        const rimMat = new THREE.MeshLambertMaterial({ color: '#E2DDD4' });
+        const sideW = 4.2;
+        const endD = 4.8;
+        const standConfigs = [
+          [-(sp.width - sideW) / 2, 0, sideW, sp.depth, 3.0],
+          [(sp.width - sideW) / 2, 0, sideW, sp.depth, 3.0],
+          [0, -(sp.depth - endD) / 2, sp.width - sideW * 2, endD, 2.4],
+          [0, (sp.depth - endD) / 2, sp.width - sideW * 2, endD, 2.4]
+        ];
+        standConfigs.forEach(([sx, sz, sw, sd, sh]) => {
+          const st = new THREE.Mesh(new THREE.BoxGeometry(sw, sh, sd), standMat);
+          st.position.set(sx, sh / 2, sz);
+          st.castShadow = true;
+          st.receiveShadow = true;
+          st.userData.poiId = sp.poiId;
+          grp.add(st);
+          this.pickableMeshes.push(st);
+
+          const cap = new THREE.Mesh(new THREE.BoxGeometry(sw + 0.2, 0.25, sd + 0.2), rimMat);
+          cap.position.set(sx, sh + 0.12, sz);
+          grp.add(cap);
+        });
 
         const track = new THREE.Mesh(
-          new THREE.BoxGeometry(19.5, 0.3, 32),
-          new THREE.MeshLambertMaterial({ color: '#9E4645' })
+          new THREE.BoxGeometry(19.6, 0.24, 33.0),
+          new THREE.MeshLambertMaterial({ color: '#A34847' })
         );
-        track.position.y = 1.65;
+        track.position.y = 0.42;
+        track.receiveShadow = true;
         grp.add(track);
 
         const pitch = new THREE.Mesh(
-          new THREE.BoxGeometry(13.6, 0.34, 24.4),
-          new THREE.MeshLambertMaterial({ color: '#2D6623' })
+          new THREE.BoxGeometry(14.0, 0.24, 25.0),
+          new THREE.MeshLambertMaterial({ color: '#2F6C25' })
         );
-        pitch.position.y = 1.72;
+        pitch.position.y = 0.56;
         pitch.receiveShadow = true;
         pitch.userData.poiId = sp.poiId;
         grp.add(pitch);
         this.pickableMeshes.push(pitch);
 
-        grp.add(createBoxLineRect(13.2, 24.0, '#FFFFFF', 1.92));
+        grp.add(createBoxLineRect(13.4, 24.2, '#FFFFFF', 0.72));
         const midLine = new THREE.Mesh(
-          new THREE.BoxGeometry(13.2, 0.03, 0.18),
+          new THREE.BoxGeometry(13.4, 0.03, 0.22),
           new THREE.MeshBasicMaterial({ color: '#FFFFFF' })
         );
-        midLine.position.y = 1.92;
+        midLine.position.y = 0.72;
         grp.add(midLine);
 
         // 4 Torres de iluminación
         const towerMat = new THREE.MeshStandardMaterial({ color: '#E2E8F0', metalness: 0.4, roughness: 0.4 });
         const lampMat = new THREE.MeshBasicMaterial({ color: '#FFFDF0' });
         [
-          [-sp.width * 0.47, -sp.depth * 0.46],
-          [sp.width * 0.47, -sp.depth * 0.46],
-          [-sp.width * 0.47, sp.depth * 0.46],
-          [sp.width * 0.47, sp.depth * 0.46]
+          [-sp.width * 0.46, -sp.depth * 0.45],
+          [sp.width * 0.46, -sp.depth * 0.45],
+          [-sp.width * 0.46, sp.depth * 0.45],
+          [sp.width * 0.46, sp.depth * 0.45]
         ].forEach(([tx, tz]) => {
           const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.36, 9.5, 8), towerMat);
-          mast.position.set(tx, 5.2, tz);
+          mast.position.set(tx, 5.5, tz);
           mast.castShadow = true;
           grp.add(mast);
           const head = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.9, 0.5), lampMat);
-          head.position.set(tx, 10.0, tz);
-          head.lookAt(sp.cx, 1.8, sp.cz);
+          head.position.set(tx, 10.3, tz);
+          head.lookAt(sp.cx, 1.0, sp.cz);
           grp.add(head);
         });
       } else if (sp.kind === 'pool') {
         // Alberca Olímpica 10 carriles
         const deck = new THREE.Mesh(
-          new THREE.BoxGeometry(sp.width, 0.25, sp.depth),
+          new THREE.BoxGeometry(sp.width, 0.34, sp.depth),
           new THREE.MeshLambertMaterial({ color: '#DDE4EA' })
         );
-        deck.position.y = 0.12;
+        deck.position.y = 0.17;
         deck.receiveShadow = true;
         deck.userData.poiId = sp.poiId;
         grp.add(deck);
         this.pickableMeshes.push(deck);
 
         const water = new THREE.Mesh(
-          new THREE.BoxGeometry(sp.width * 0.78, 0.28, sp.depth * 0.84),
+          new THREE.BoxGeometry(sp.width * 0.78, 0.38, sp.depth * 0.84),
           new THREE.MeshStandardMaterial({ color: '#179BD7', roughness: 0.15, metalness: 0.2 })
         );
-        water.position.y = 0.14;
+        water.position.y = 0.20;
         water.userData.poiId = sp.poiId;
         grp.add(water);
         this.animatedWater = water;
@@ -391,14 +409,14 @@ export class CampusMap3D {
 
         for (let l = -3; l <= 3; l++) {
           const lane = new THREE.Mesh(
-            new THREE.BoxGeometry(0.08, 0.03, sp.depth * 0.8),
+            new THREE.BoxGeometry(0.09, 0.03, sp.depth * 0.8),
             new THREE.MeshBasicMaterial({ color: '#BEE7FA' })
           );
-          lane.position.set(l * 0.9, 0.3, 0);
+          lane.position.set(l * 0.9, 0.41, 0);
           grp.add(lane);
         }
       } else {
-        let col = '#2F6224';
+        let col = '#2F6B24';
         if (sp.kind === 'tennis') col = '#A6544F';
         else if (sp.kind === 'padel') col = '#1F6D9E';
         else if (sp.kind === 'basketball') col = '#2F6296';
@@ -406,23 +424,23 @@ export class CampusMap3D {
         else if (sp.kind === 'baseball' || sp.kind === 'crossfit') col = '#9D8873';
 
         const pad = new THREE.Mesh(
-          new THREE.BoxGeometry(sp.width, 0.14, sp.depth),
+          new THREE.BoxGeometry(sp.width, 0.28, sp.depth),
           new THREE.MeshLambertMaterial({ color: col })
         );
-        pad.position.y = 0.07;
+        pad.position.y = 0.15;
         pad.receiveShadow = true;
         pad.userData.poiId = sp.poiId;
         grp.add(pad);
         this.pickableMeshes.push(pad);
 
-        grp.add(createBoxLineRect(sp.width * 0.92, sp.depth * 0.92, '#FFFFFF', 0.16));
+        grp.add(createBoxLineRect(sp.width * 0.92, sp.depth * 0.92, '#FFFFFF', 0.31));
 
         if (sp.kind === 'soccer' || sp.kind === 'american_football') {
           const mid = new THREE.Mesh(
-            new THREE.BoxGeometry(sp.width * 0.9, 0.02, 0.18),
+            new THREE.BoxGeometry(sp.width * 0.9, 0.03, 0.2),
             new THREE.MeshBasicMaterial({ color: '#FFFFFF' })
           );
-          mid.position.y = 0.16;
+          mid.position.y = 0.31;
           grp.add(mid);
         } else if (sp.kind === 'padel') {
           // Paredes de cristal translúcidas para canchas de Pádel

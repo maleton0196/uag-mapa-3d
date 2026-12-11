@@ -412,7 +412,6 @@ function syncNavUI() {
   const open =
     appState.navOpen ||
     appState.isPicking ||
-    Boolean(appState.gpsMsg) ||
     (rKey && appState.minRouteKey !== rKey);
 
   if (open && isMobile()) {
@@ -437,7 +436,15 @@ function syncNavUI() {
 
   const gBan = document.getElementById('gpsBanner');
   gBan.textContent = appState.gpsMsg || '';
-  gBan.classList.toggle('open', Boolean(appState.gpsMsg));
+  gBan.classList.toggle('open', Boolean(open && appState.gpsMsg));
+
+  const gToast = document.getElementById('gpsToast');
+  const gToastTxt = document.getElementById('gpsToastText');
+  if (gToast && gToastTxt) {
+    gToastTxt.textContent = appState.gpsMsg || '';
+    gToast.classList.toggle('open', Boolean(!open && appState.gpsMsg));
+  }
+
   canvas.classList.toggle('picking', appState.isPicking);
 
   const lBtn = document.getElementById('btnOpenNav');
@@ -659,7 +666,7 @@ function stopGps() {
   appState.gpsActive = false;
 }
 
-function toggleGps() {
+function toggleGps(openPanel = false) {
   if (appState.gpsActive) {
     stopGps();
     appState.gpsMsg = '';
@@ -667,14 +674,14 @@ function toggleGps() {
     return;
   }
   if (!navigator.geolocation) {
-    appState.gpsMsg = 'Tu navegador no soporta GPS. Toca "📍 Marcar" para elegir tu ubicación en el mapa.';
-    appState.navOpen = true;
+    appState.gpsMsg = 'Tu navegador no soporta GPS. Toca "📍 Marcar" en Ruta para elegir tu ubicación.';
+    if (openPanel) appState.navOpen = true;
     syncNavUI();
     return;
   }
   appState.gpsActive = true;
   appState.gpsMsg = 'Buscando señal GPS en Ciudad Universitaria...';
-  appState.navOpen = true;
+  if (openPanel) appState.navOpen = true;
   syncNavUI();
 
   let firstFix = true;
@@ -690,7 +697,7 @@ function toggleGps() {
           n: nn.landmark ? `GPS (±${acc} m) · Cerca de ${nn.landmark}` : `GPS real (±${acc} m)`,
           pos: [mapped.x, mapped.z]
         };
-        appState.gpsMsg = `GPS conectado (±${acc} m): ubicado dentro del campus.`;
+        appState.gpsMsg = `GPS conectado (±${acc} m): ubicado en Ciudad Universitaria.`;
         updateRoute();
         if (firstFix) {
           firstFix = false;
@@ -704,7 +711,7 @@ function toggleGps() {
         const d2 = Math.hypot(mapped.x - g2.pos[0], mapped.z - g2.pos[1]);
         const ng = d1 <= d2 ? g1 : g2;
         appState.origin = { id: ng.id, n: ng.n, pos: ng.pos };
-        appState.gpsMsg = `Tu GPS está a ~${km} km de CU UAG. Acceso sugerido: ${ng.c} — ${ng.n}.`;
+        appState.gpsMsg = `Tu GPS está a ~${km} km de CU UAG. Inicio sugerido: ${ng.c} — ${ng.n}.`;
         updateRoute();
         if (firstFix) {
           firstFix = false;
@@ -716,8 +723,8 @@ function toggleGps() {
       stopGps();
       appState.gpsMsg =
         err.code === 1
-          ? 'Permiso de ubicación denegado. Habilítalo o usa "📍 Marcar" sobre el mapa.'
-          : 'No se pudo obtener señal GPS. Usa "📍 Marcar" para elegir tu punto de partida.';
+          ? 'Permiso de ubicación denegado. Habilítalo o usa "📍 Marcar" en Ruta.'
+          : 'No se pudo obtener señal GPS. Usa "📍 Marcar" en Ruta para elegir tu punto de partida.';
       syncNavUI();
     },
     { enableHighAccuracy: true, maximumAge: 5000, timeout: 12000 }
@@ -741,7 +748,7 @@ document.getElementById('closeLoc').onclick = () => renderLocationPanel(null);
 
 document.getElementById('btnFocusHere').onclick = () => {
   const p = poiById.get(appState.selectedId);
-  if (p) map3d.flyTo({ tx: p.pos[0], tz: p.pos[1], yaw: 0.25, pitch: 0.52, dist: 58 });
+  if (p) map3d.flyTo({ tx: p.pos[0], tz: p.pos[1] + (isMobile() ? 14 : 0), yaw: 0.25, pitch: 0.52, dist: 58 });
 };
 
 document.getElementById('btnSetHere').onclick = () => {
@@ -778,8 +785,7 @@ document.querySelectorAll('[data-qorig]').forEach(btn => {
     if (mode === 'gps') {
       if (isMobile()) document.getElementById('locPanel').classList.remove('open');
       appState.minRouteKey = null;
-      appState.navOpen = true;
-      toggleGps();
+      toggleGps(true);
       return;
     }
     if (mode === 'pick') {
@@ -817,8 +823,14 @@ document.getElementById('btnOpenNav').onclick = () => {
 document.getElementById('btnMinNav').onclick = () => {
   appState.navOpen = false;
   appState.isPicking = false;
+  appState.gpsMsg = '';
   map3d.setState({ isPicking: false });
   if (appState.route) appState.minRouteKey = `${appState.route.originId}->${appState.route.destId}`;
+  syncNavUI();
+};
+
+document.getElementById('closeGpsToast').onclick = () => {
+  appState.gpsMsg = '';
   syncNavUI();
 };
 
@@ -828,9 +840,9 @@ document.getElementById('btnPickMap').onclick = () => {
   syncNavUI();
 };
 
-document.getElementById('btnGpsNav').onclick = toggleGps;
-document.getElementById('btnGpsHud').onclick = toggleGps;
-document.getElementById('topBtnGps').onclick = toggleGps;
+document.getElementById('btnGpsNav').onclick = () => toggleGps(true);
+document.getElementById('btnGpsHud').onclick = () => toggleGps(false);
+document.getElementById('topBtnGps').onclick = () => toggleGps(false);
 
 document.getElementById('selOrigin').onchange = e => {
   stopGps();

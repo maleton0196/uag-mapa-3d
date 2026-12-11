@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>Mapa Virtual 3D v2 — Ciudad Universitaria UAG</title>
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%236E1322'/%3E%3Cpath d='M16 18h10v16c0 5 2.5 8 6 8s6-3 6-8V18h10v16c0 10.5-6.5 17-16 17s-16-6.5-16-17V18z' fill='%23FAF9F5'/%3E%3Cpath d='M12 46l40-14-3 6-34 12z' fill='%23F29100'/%3E%3C/svg%3E" />
+  <link rel="icon" type="image/svg+xml" href="./assets/uag-wing.svg" />
   <meta name="description" content="Mapa interactivo 3D actualizado de Ciudad Universitaria de la Universidad Autónoma de Guadalajara (UAG). Localiza edificios A–N, aulas por piso, carreras, Admisión, Food Point, Distrito 3 de Marzo y rutas peatonales con GPS." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -26,34 +26,8 @@
   <header class="top-hud">
     <div class="top-row">
       <div class="brand" title="Universidad Autónoma de Guadalajara · Powered by Arizona State University">
-        <svg class="uag-asu-svg" viewBox="0 0 184 58" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="UAG Powered by Arizona State University">
-          <path d="M52 38C40 31 28 21 20 8L27 6C34 19 42 29 52 38Z" fill="#6E1322"/>
-          <path d="M52 38C39 32 25 24 15 13L21 11C30 22 40 30 52 38Z" fill="#6E1322"/>
-          <path d="M52 38C38 33 23 27 11 18L17 16C27 24 38 31 52 38Z" fill="#6E1322"/>
-          <path d="M52 38C37 34 21 30 8 23L13 21C25 27 37 32 52 38Z" fill="#6E1322"/>
-          <path d="M52 38C36 35 20 33 6 28L11 26C23 30 37 34 52 38Z" fill="#6E1322"/>
-          <path d="M52 38C36 37 19 36 5 33L9 31C23 33 37 35 52 38Z" fill="#6E1322"/>
-          <path d="M52 38C35 39 18 39 5 38L8 35.5C22 36.5 37 37 52 38Z" fill="#F29100"/>
-          <path d="M52 38C36 40 20 42 7 41.5L9.5 39C23 39.5 37 38.8 52 38Z" fill="#E5A228"/>
-          <path d="M60 6H68.5V24.5C68.5 29.8 71.2 32.5 75.5 32.5C79.8 32.5 82.5 29.8 82.5 24.5V6H91V24.5C91 34.4 85.1 39.5 75.5 39.5C65.9 39.5 60 34.4 60 24.5V6Z" fill="#6E1322"/>
-          <path d="M107.5 6H116.5L130.5 39H121.6L118.8 31.8H105.2L102.4 39H93.6L107.5 6ZM107.6 25.4H116.4L112 13.8L107.6 25.4Z" fill="#6E1322"/>
-          <path d="M98 29.5C105.5 24.2 114.5 21.5 123 21.2L120.5 25.2C113 25.8 106 28 99.5 32L98 29.5Z" fill="#F29100"/>
-          <path d="M150.5 5.4C157.8 5.4 163.2 8.2 166 13.2L159 16.8C157.1 13.5 154.2 12 150.2 12C143.2 12 139.2 16.4 139.2 22.5C139.2 29.1 143.4 33.2 150.4 33.2C154.6 33.2 157.7 31.4 158.9 28.4V26.2H149.6V20.2H166.8V38.8H160.2L159.5 35C157.1 38 153.5 39.6 148.6 39.6C138.2 39.6 130.6 32.7 130.6 22.5C130.6 12.2 138.8 5.4 150.5 5.4Z" fill="#6E1322"/>
-          <text x="6" y="47.5" fill="#6E1322" font-size="6.4" font-weight="700" font-family="Poppins,'Segoe UI',system-ui,sans-serif">Powered by</text>
-          <text x="6" y="55.5" fill="#6E1322" font-size="7.6" font-weight="800" font-family="Poppins,'Segoe UI',system-ui,sans-serif">Arizona State University<tspan font-size="5" dy="-2">®</tspan></text>
-        </svg>
-        <svg class="uag-wing-icon" viewBox="0 0 184 42" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="UAG">
-          <path d="M52 36C40 29 28 19 20 6L27 4C34 17 42 27 52 36Z" fill="#6E1322"/>
-          <path d="M52 36C39 30 25 22 15 11L21 9C30 20 40 28 52 36Z" fill="#6E1322"/>
-          <path d="M52 36C38 31 23 25 11 16L17 14C27 22 38 29 52 36Z" fill="#6E1322"/>
-          <path d="M52 36C37 32 21 28 8 21L13 19C25 25 37 30 52 36Z" fill="#6E1322"/>
-          <path d="M52 36C36 33 20 31 6 26L11 24C23 28 37 32 52 36Z" fill="#6E1322"/>
-          <path d="M52 36C35 37 18 37 5 36L8 33.5C22 34.5 37 35 52 36Z" fill="#F29100"/>
-          <path d="M60 4H68.5V22.5C68.5 27.8 71.2 30.5 75.5 30.5C79.8 30.5 82.5 27.8 82.5 22.5V4H91V22.5C91 32.4 85.1 37.5 75.5 37.5C65.9 37.5 60 32.4 60 22.5V4Z" fill="#6E1322"/>
-          <path d="M107.5 4H116.5L130.5 37H121.6L118.8 29.8H105.2L102.4 37H93.6L107.5 4ZM107.6 23.4H116.4L112 11.8L107.6 23.4Z" fill="#6E1322"/>
-          <path d="M98 27.5C105.5 22.2 114.5 19.5 123 19.2L120.5 23.2C113 23.8 106 26 99.5 30L98 27.5Z" fill="#F29100"/>
-          <path d="M150.5 3.4C157.8 3.4 163.2 6.2 166 11.2L159 14.8C157.1 11.5 154.2 10 150.2 10C143.2 10 139.2 14.4 139.2 20.5C139.2 27.1 143.4 31.2 150.4 31.2C154.6 31.2 157.7 29.4 158.9 26.4V24.2H149.6V18.2H166.8V36.8H160.2L159.5 33C157.1 36 153.5 37.6 148.6 37.6C138.2 37.6 130.6 30.7 130.6 20.5C130.6 10.2 138.8 3.4 150.5 3.4Z" fill="#6E1322"/>
-        </svg>
+        <img class="uag-asu-logo" src="./assets/uag-asu-logo.png" alt="UAG — Universidad Autónoma de Guadalajara · Powered by Arizona State University" />
+        <img class="uag-wing-icon" src="./assets/uag-wing.svg" alt="UAG" />
         <div class="brand-div"></div>
         <div class="brand-txt">
           <h1>Ciudad Universitaria</h1>
@@ -93,6 +67,10 @@
       </div>
     </div>
     <nav id="catStrip" class="cat-strip" aria-label="Categorías del campus"></nav>
+    <div id="gpsToast" class="gps-toast" role="status" aria-live="polite">
+      <span id="gpsToastText"></span>
+      <button id="closeGpsToast" class="gps-toast-close" type="button" aria-label="Cerrar aviso GPS">✕</button>
+    </div>
   </header>
 
   <!-- Panel / Bottom Sheet de Detalle de Lugar, Edificio y Aulas -->
@@ -262,8 +240,11 @@
       </div>
       <div class="panel-body" style="padding:14px 16px;gap:11px;">
         <div class="modal-brand-strip">
-          <strong style="font-size:12.5px;color:var(--crimson);">Actualizado 2026 · Guía para Aspirantes y Comunidad UAG</strong>
-          <span style="font-size:11px;color:var(--gold);font-weight:700;">Edificios A–N · Aulas por Piso · GPS Real</span>
+          <img src="./assets/uag-asu-logo.png" alt="UAG · Powered by Arizona State University" style="height:30px;width:auto;display:block;" />
+          <div style="text-align:right;">
+            <strong style="display:block;font-size:12px;color:var(--crimson);">Actualizado 2026 · Guía para Aspirantes</strong>
+            <span style="font-size:10.5px;color:var(--gold);font-weight:700;">Edificios A–N · Aulas por Piso · GPS Real</span>
+          </div>
         </div>
         <div style="background:#fff;border:1px solid var(--border-soft);padding:10px 12px;border-radius:10px;font-size:12px;line-height:1.55;">
           <strong>Cómo usar este mapa 3D:</strong><br>
